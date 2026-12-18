@@ -21,7 +21,7 @@ local CONFIG = {
     MIN_SPEED = 10,
     MAX_SPEED = 400,
     IDLE_ANIM_ID = "rbxassetid://121210361161914",
-    MOVE_ANIM_ID = "rbxassetid://120213517168716",
+    MOVE_ANIM_ID = "rbxassetid://121210361161914",
     FALL_ANIM_ID = "rbxassetid://80689021460324",
     KEYBIND = Enum.KeyCode.F,
     DEBOUNCE = 0.25,
@@ -10143,7 +10143,7 @@ end)()
         persist()
     end
 
-    local toggle = rowToggle(group, "Mode Tahun Baru", "Sinematik, drone show, kembang api, musik, konfeti", false, setMode)
+    local toggle = rowToggle(group, "Happy New Year", "Cinematic, drone show, kembang api, musik, konfeti", false, setMode)
     rowSlider(group, "Volume petasan", 0, 100, cfg.sfx, function(v)
         cfg.sfx = v
         persist()
@@ -10161,11 +10161,11 @@ end)()
         ensureOn()
         previewUntil, finaleDone = os.clock() + 10, false
     end)
-    rowButton(group, "Tembak tulisan 2027", function()
+    rowButton(group, "Text 2027", function()
         ensureOn()
         launch("year")
     end)
-    rowButton(group, "Putar ulang sinematik + drone", function()
+    rowButton(group, "Replay cinematic + drone", function()
         ensureOn()
         startCine()
     end)
@@ -12477,11 +12477,26 @@ do
     end)
 end
 
-    do
+--// =====================================================================
+--// HAMA ADD-ON: TAB WB (Wheelbarrow)  -  versi tanpa WB Fly
+--//
+--// CARA PASANG
+--// 1. Di script, hapus SELURUH blok tab WB yang lama: mulai dari baris
+--//        do
+--//        local CFG = {
+--//            TAB_NAME = "WB",
+--//        sampai `end` penutupnya (tepat di atas "--// LOGIC: FLY + WALKSPEED").
+--// 2. Tempel seluruh isi file ini di tempat yang sama.
+--//
+--// Yang dihapus: toggle WB Fly, slider kecepatan terbang, dan semua kodenya.
+--// Yang tetap: Auto Sit, Auto Get Up, Skip Heavy, radius cari WB (sampai 9999),
+--// WalkFling, mode target, dan daftar pemain.
+--// Radius yang kamu ubah di slider sekarang ikut tersimpan sampai 9999 stud.
+--// =====================================================================
+do
     local CFG = {
         TAB_NAME = "WB",
         ANIM_ID = "rbxassetid://121210361161914",
-        FLY_RANGE = 30,   -- jarak maksimal ke WB saat menyalakan WB Fly
         LIST_H = 210,     -- tinggi daftar pemain
     }
     local VEHICLE_PAT = {
@@ -12497,8 +12512,7 @@ end
         wc = {}
         Settings.data.wb = wc
     end
-    wc.flySpeed = math.clamp(tonumber(wc.flySpeed) or 60, 10, 200)
-    wc.radius = math.clamp(tonumber(wc.radius) or 120, 10, 500)
+    wc.radius = math.clamp(tonumber(wc.radius) or 120, 10, 9999)
     wc.skipHeavy = wc.skipHeavy == true
     wc.autoGetUp = wc.autoGetUp == true
     wc.priority = wc.priority == true
@@ -12513,14 +12527,11 @@ end
     local WB = {
         autoSit = false, autoSitConn = nil, cooldownUntil = 0,
         hModel = nil, hSeat = nil, hWelds = {},
-        flyOn = false, flyConn = nil, ownerConn = nil,
-        flyModel = nil, flySeat = nil, flyBase = nil, flyWelds = {}, flyAnch = {}, flyCharWeld = nil,
-        antiForce = nil, antiAttach = nil,
         walkFling = false, wfGen = 0, picked = {}, friendCache = {},
         anim = nil, animTrack = nil, animWatch = nil,
     }
     local sitBusy, getUpPending, lastScan = false, false, 0
-    local sitStatus, flyStatus, wfStatus, flyToggle, sitToggle, wfToggle
+    local sitStatus, wfStatus, sitToggle, wfToggle
     local refreshList
 
     local function setText(lbl, text, color)
@@ -12529,16 +12540,6 @@ end
             lbl.TextColor3 = color or C.Muted
         end
     end
-
-    --// ControlModule: joystick mobile / gamepad untuk WB Fly
-    local ControlModule
-    task.spawn(function()
-        pcall(function()
-            local ps = LocalPlayer:WaitForChild("PlayerScripts", 5)
-            local pm = ps:WaitForChild("PlayerModule", 5)
-            ControlModule = require(pm:WaitForChild("ControlModule", 5))
-        end)
-    end)
 
     --// =================================================================
     --// HELPER WB
@@ -12656,6 +12657,14 @@ end
             local c = LocalPlayer.Character
             local hum = c and c:FindFirstChildOfClass("Humanoid")
             if not hum then return end
+            -- kalau Fly utama (tombol F) sedang aktif, jangan ganggu animasi terbangnya
+            local flyingNow = Fly and Fly.isFlying and Fly.isFlying()
+            if flyingNow then
+                if WB.animTrack and WB.animTrack.IsPlaying then
+                    pcall(function() WB.animTrack:Stop(0) end)
+                end
+                return
+            end
             local an = hum:FindFirstChildOfClass("Animator")
             if not an then return end
             for _, tr in ipairs(an:GetPlayingAnimationTracks()) do
@@ -12664,8 +12673,7 @@ end
                 end
             end
             if WB.animTrack and not WB.animTrack.IsPlaying then
-                local sitting = hum.Sit or (WB.flyOn and WB.flySeat and hum.SeatPart == WB.flySeat)
-                if sitting then
+                if hum.Sit then
                     pcall(function() WB.animTrack:Play(0, 1, 1) end)
                 end
             end
@@ -12803,191 +12811,8 @@ end
             WB.autoSitConn:Disconnect()
             WB.autoSitConn = nil
         end
-        if not WB.flyOn then
-            stopSeatAnim()
-        end
+        stopSeatAnim()
         setText(sitStatus, "Off", C.Muted)
-    end
-
-    --// =================================================================
-    --// WB FLY (PlatformStand, kamera tidak disentuh)
-    --// =================================================================
-    local function stopAntiGrav()
-        if WB.antiForce then pcall(function() WB.antiForce:Destroy() end); WB.antiForce = nil end
-        if WB.antiAttach then pcall(function() WB.antiAttach:Destroy() end); WB.antiAttach = nil end
-    end
-
-    local function startAntiGrav(base)
-        stopAntiGrav()
-        if not base then return end
-        local att = Instance.new("Attachment")
-        att.Name = "HamaVisualAntiGrav"
-        att.Parent = base
-        local vf = Instance.new("VectorForce")
-        vf.Name = "HamaVisualAntiGravForce"
-        vf.Attachment0 = att
-        vf.RelativeTo = Enum.ActuatorRelativeTo.World
-        vf.ApplyAtCenterOfMass = true
-        vf.Force = Vector3.new(0, base.AssemblyMass * Workspace.Gravity, 0)
-        vf.Parent = base
-        WB.antiAttach, WB.antiForce = att, vf
-    end
-
-    local function stopFly()
-        if WB.flyConn then WB.flyConn:Disconnect(); WB.flyConn = nil end
-        if WB.ownerConn then WB.ownerConn:Disconnect(); WB.ownerConn = nil end
-        if not WB.autoSit then
-            stopSeatAnim()
-        end
-        stopAntiGrav()
-        if WB.flyCharWeld then pcall(function() WB.flyCharWeld:Destroy() end); WB.flyCharWeld = nil end
-        for _, w in ipairs(WB.flyWelds) do pcall(function() w:Destroy() end) end
-        WB.flyWelds = {}
-        for p in pairs(WB.flyAnch) do pcall(function() p.Anchored = false end) end
-        WB.flyAnch = {}
-        WB.flyModel, WB.flySeat, WB.flyBase = nil, nil, nil
-        local c = LocalPlayer.Character
-        local h = c and c:FindFirstChildOfClass("Humanoid")
-        if h then pcall(function() h.PlatformStand = false end) end
-        setText(flyStatus, "Off", C.Muted)
-    end
-
-    local function forceStopFly(msg)
-        WB.flyOn = false
-        stopFly()
-        if flyToggle then flyToggle.set(false, true) end
-        if msg then notify("WB Fly", msg, C.Orange) end
-    end
-
-    -- true = berhasil, false + pesan = gagal
-    local function startFly()
-        local c = LocalPlayer.Character
-        local r = c and c:FindFirstChild("HumanoidRootPart")
-        local h = c and c:FindFirstChildOfClass("Humanoid")
-        if not r or not h then return false, "Karakter belum siap" end
-
-        local best, bestD = nil, CFG.FLY_RANGE
-        for _, wb in ipairs(allWBs(true)) do
-            if wb.Parent then
-                local seat = wb:FindFirstChildWhichIsA("Seat") or wb:FindFirstChildWhichIsA("VehicleSeat")
-                if seat then
-                    local d = (seat.Position - r.Position).Magnitude
-                    if d < bestD then
-                        bestD, best = d, wb
-                    end
-                end
-            end
-        end
-        if not best then return false, "Tidak ada WB dalam " .. CFG.FLY_RANGE .. " stud" end
-
-        claimOwner(best)
-        local seat = best:FindFirstChildWhichIsA("Seat") or best:FindFirstChildWhichIsA("VehicleSeat")
-        local base = best:FindFirstChild("NoTool") or best:FindFirstChild("Base") or seat
-        if not base then return false, "Bagian utama WB tidak ditemukan" end
-
-        -- matikan Fly bawaan HAMA supaya tidak bentrok
-        pcall(function()
-            if Fly.isFlying and Fly.isFlying() then Fly.stop() end
-        end)
-
-        WB.flyModel, WB.flySeat, WB.flyBase = best, seat, base
-
-        for _, w in ipairs(WB.flyWelds) do pcall(function() w:Destroy() end) end
-        WB.flyWelds, WB.flyAnch = {}, {}
-        for _, p in ipairs(best:GetDescendants()) do
-            if p:IsA("BasePart") then
-                WB.flyAnch[p] = p.Anchored
-                pcall(function() p.Anchored = false end)
-                if p ~= base then
-                    local wc2 = Instance.new("WeldConstraint")
-                    wc2.Part0 = base
-                    wc2.Part1 = p
-                    wc2.Parent = base
-                    table.insert(WB.flyWelds, wc2)
-                end
-            end
-        end
-
-        pcall(function() h.Sit = false end)
-        h.PlatformStand = true
-
-        if WB.flyCharWeld then pcall(function() WB.flyCharWeld:Destroy() end); WB.flyCharWeld = nil end
-        local cw = Instance.new("WeldConstraint")
-        cw.Part0 = r
-        cw.Part1 = base
-        cw.Parent = r
-        WB.flyCharWeld = cw
-
-        startAntiGrav(base)
-        task.wait(0.05)
-        playSeatAnim(h)
-
-        if WB.ownerConn then WB.ownerConn:Disconnect() end
-        WB.ownerConn = RunService.Heartbeat:Connect(function()
-            if WB.flyOn and WB.flyModel and WB.flyModel.Parent then
-                claimOwner(WB.flyModel)
-            end
-        end)
-
-        WB.flyConn = RunService.Heartbeat:Connect(function()
-            if not WB.flyOn then return end
-            local cc = LocalPlayer.Character
-            local rr = cc and cc:FindFirstChild("HumanoidRootPart")
-            local hh = cc and cc:FindFirstChildOfClass("Humanoid")
-            if not rr or not hh then return end
-            if not WB.flyBase or not WB.flyBase.Parent then
-                forceStopFly("WB hilang, terbang dihentikan")
-                return
-            end
-            local cam = Workspace.CurrentCamera
-            if not cam then return end
-
-            if not hh.PlatformStand then
-                hh.PlatformStand = true
-            end
-
-            -- arah kamera, hanya horizontal
-            local look = cam.CFrame.LookVector
-            local flatLook = Vector3.new(look.X, 0, look.Z)
-            if flatLook.Magnitude > 0.001 then
-                flatLook = flatLook.Unit
-            else
-                flatLook = Vector3.new(0, 0, -1)
-            end
-            local flatRight = Vector3.new(-flatLook.Z, 0, flatLook.X)
-
-            local typing = UserInputService:GetFocusedTextBox() ~= nil
-            local function key(k)
-                return (not typing and UserInputService:IsKeyDown(k)) and 1 or 0
-            end
-            local fwd = key(Enum.KeyCode.W) - key(Enum.KeyCode.S)
-            local rgt = key(Enum.KeyCode.D) - key(Enum.KeyCode.A)
-            if fwd == 0 and rgt == 0 and ControlModule and not typing then
-                local ok, mv = pcall(function()
-                    return ControlModule:GetMoveVector()
-                end)
-                if ok and mv then
-                    fwd, rgt = -mv.Z, mv.X
-                end
-            end
-
-            local dir = flatLook * fwd + flatRight * rgt
-            local vel = (dir.Magnitude > 0.01) and (dir.Unit * wc.flySpeed) or Vector3.new(0, 0, 0)
-            pcall(function()
-                WB.flyBase.AssemblyLinearVelocity = vel
-                WB.flyBase.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
-            end)
-
-            if WB.antiForce then
-                WB.antiForce.Force = Vector3.new(0, WB.flyBase.AssemblyMass * Workspace.Gravity, 0)
-            end
-            if not WB.animTrack or not WB.animTrack.IsPlaying then
-                playSeatAnim(hh)
-            end
-        end)
-
-        setText(flyStatus, "Terbang  -  " .. best.Name, C.Green)
-        return true
     end
 
     --// =================================================================
@@ -13152,7 +12977,7 @@ end
     --// =================================================================
     local page = pages[TAB]
     local o = seq()
-    pageHeader(page, o(), CFG.TAB_NAME, "Wheelbarrow: auto duduk, terbang, dan walkfling")
+    pageHeader(page, o(), CFG.TAB_NAME, "Wheelbarrow: auto duduk dan walkfling")
 
     --// ----- Auto sit -----
     sectionTitle(page, o(), "Auto sit")
@@ -13181,33 +13006,6 @@ end
         return v .. " st"
     end)
     sitStatus = rowInfo(sitGroup, "Status", "Off")
-
-    --// ----- WB Fly -----
-    sectionTitle(page, o(), "WB Fly")
-    local flyGroup = newGroup(page, o())
-    flyToggle = rowToggle(flyGroup, "WB Fly", "Terbang bersama WB terdekat", false, function(on)
-        if on then
-            WB.flyOn = true
-            local ok, msg = startFly()
-            if not ok then
-                WB.flyOn = false
-                stopFly()
-                flyToggle.set(false, true)
-                notify("WB Fly", msg or "Gagal", C.Red)
-            else
-                notify("WB Fly", "Aktif", C.Green)
-            end
-        else
-            WB.flyOn = false
-            stopFly()
-        end
-    end)
-    rowSlider(flyGroup, "Kecepatan", 10, 200, wc.flySpeed, function(v)
-        wc.flySpeed = v
-        save()
-    end)
-    flyStatus = rowInfo(flyGroup, "Status", "Off")
-    sectionFooter(page, o(), "Dekati WB (maksimal " .. CFG.FLY_RANGE .. " stud) lalu nyalakan. Arah terbang mengikuti kamera secara horizontal. PC: WASD. Mobile: joystick bawaan Roblox.")
 
     --// ----- WalkFling -----
     sectionTitle(page, o(), "WalkFling")
@@ -13386,9 +13184,6 @@ end
         stopSeatAnim()
         WB.hModel, WB.hSeat = nil, nil
         getUpPending = false
-        if WB.flyOn then
-            forceStopFly("Karakter respawn, WB Fly dimatikan")
-        end
     end))
 
     ScreenGui.Destroying:Connect(function()
@@ -13397,8 +13192,6 @@ end
             if WB.autoSitConn then WB.autoSitConn:Disconnect(); WB.autoSitConn = nil end
             WB.walkFling = false
             WB.wfGen = WB.wfGen + 1
-            WB.flyOn = false
-            stopFly()
             stopSeatAnim()
         end)
     end)
@@ -13549,9 +13342,13 @@ do
         local idleAnim = Instance.new("Animation")
         idleAnim.AnimationId = CONFIG.IDLE_ANIM_ID
         idleTrack = animator:LoadAnimation(idleAnim)
+        idleTrack.Priority = Enum.AnimationPriority.Action4
+        idleTrack.Looped = true
         local moveAnim = Instance.new("Animation")
         moveAnim.AnimationId = CONFIG.MOVE_ANIM_ID
         moveTrack = animator:LoadAnimation(moveAnim)
+        moveTrack.Priority = Enum.AnimationPriority.Action4
+        moveTrack.Looped = true
 
         bodyVel = Instance.new("BodyVelocity")
         bodyVel.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
@@ -14627,7 +14424,7 @@ end
     local ist = TabIndicator:FindFirstChildOfClass("UIStroke")
     if ist then ist.Thickness, ist.Transparency, ist.Color = 1.5, 0.1, GOLD end
 
-    local EXTRA = { Dunia = { "🌍", C.Teal }, Larping = { "🎭", C.Purple } }
+    local EXTRA = { World = { "🌍", C.Teal }, Larping = { "🎭", C.Purple } }
     local boxes = {}
 
     local function layoutTabs()
