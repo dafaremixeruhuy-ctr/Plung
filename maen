@@ -59,7 +59,7 @@ local COPY = {
     },
 }
 
-local CREATORS = { "dpnvhr" } -- Roblox username
+local CREATORS = { "BobaTumble42"} -- Roblox username
 local DISCORD_NAME = "1bian_"
 
 --// =====================================================================
@@ -6119,6 +6119,7 @@ do
         Cam.pos, Cam.tpos = p, p
         Cam.yaw, Cam.tyaw = yaw, yaw
         Cam.pitch, Cam.tpitch = pitch, pitch
+        Cam.fov, Cam.tfov = fs.fov, fs.fov
     end
 
     local function lookDelta(dx, dy, mul)
@@ -6181,11 +6182,15 @@ do
         end
         Cam.tpos = Cam.tpos + dir * speed * dt
 
-        local a = 1 - math.exp(-dt * (60 * (1 - fs.smooth / 100) + 2.5))
+        local a = 1 - math.exp(-dt * (28 * (1 - fs.smooth / 100) + 2.0))
+        local aRot = 1 - math.exp(-dt * (32 * (1 - fs.smooth / 100) + 3.0))
+        local aFov = 1 - math.exp(-dt * 12)
         Cam.pos = Cam.pos:Lerp(Cam.tpos, a)
-        Cam.yaw = Cam.yaw + (Cam.tyaw - Cam.yaw) * a
-        Cam.pitch = Cam.pitch + (Cam.tpitch - Cam.pitch) * a
-        return CF(Cam.pos) * CFrame.fromEulerAnglesYXZ(Cam.pitch, Cam.yaw, 0), nil
+        Cam.yaw = Cam.yaw + (Cam.tyaw - Cam.yaw) * aRot
+        Cam.pitch = Cam.pitch + (Cam.tpitch - Cam.pitch) * aRot
+        Cam.tfov = Cam.tfov or fs.fov
+        Cam.fov = (Cam.fov or fs.fov) + (Cam.tfov - (Cam.fov or fs.fov)) * aFov
+        return CF(Cam.pos) * CFrame.fromEulerAnglesYXZ(Cam.pitch, Cam.yaw, 0), Cam.fov
     end
 
     local function stopShot()
@@ -6536,9 +6541,18 @@ do
                 lookDelta(input.Delta.X, input.Delta.Y, 1.3)
             end
         elseif input.UserInputType == Enum.UserInputType.MouseWheel and not gpe then
-            fs.speed = clamp(math.floor(fs.speed * (1.12 ^ input.Position.Z) + 0.5), 5, 300)
-            if UI.speed then
-                UI.speed.set(fs.speed, true)
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                fs.speed = clamp(math.floor(fs.speed * (1.12 ^ input.Position.Z) + 0.5), 5, 300)
+                if UI.speed then
+                    UI.speed.set(fs.speed, true)
+                end
+            else
+                -- Scroll normal: zoom in / zoom out FOV secara smooth
+                Cam.tfov = clamp((Cam.tfov or fs.fov) - input.Position.Z * 5, 15, 110)
+                fs.fov = math.floor(Cam.tfov + 0.5)
+                if UI.fov then
+                    UI.fov.set(fs.fov, true)
+                end
             end
             save()
         end
@@ -8395,7 +8409,7 @@ Visual.init()
     end
 
     --// ---------- tab "Dunia" + sidebar bisa di-scroll ----------
-    local TAB = "Dunia"
+    local TAB = "World"
     local scroll = create("ScrollingFrame", {
         Position = UDim2.new(0, 8, 0, 52), Size = UDim2.new(1, -16, 1, -104), BackgroundTransparency = 1,
         BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = Sidebar,
@@ -8424,13 +8438,13 @@ Visual.init()
     local page, order = pages[TAB], 0
     local function o() order = order + 1 return order end
     local toggles, sliders = {}, {}
-    pageHeader(page, o(), "Dunia", "Musim, cuaca, langit, dan suara")
+    pageHeader(page, o(), "World", "Musim, cuaca, langit, dan suara")
     local g = newGroup(page, o())
-    rowButton(g, "Reset ke map asli", function()
+    rowButton(g, "Reset Visual", function()
         resetAll()
         for _, t in pairs(toggles) do t.set(false, true) end
         for _, s in ipairs(sliders) do s.api.set(s.default, true) end
-        notify("Dunia", "Map kembali seperti semula", C.Blue)
+        notify("Map kembali seperti semula", C.Blue)
     end, "red")
     local PRESET_TITLE_ORDER, PRESET_GROUP_ORDER = o(), o()
     local function choices(title, names, pick)
@@ -9052,23 +9066,30 @@ end)()
 end)()
 
 --// =====================================================================
---// HAMA ADD-ON: MODE TAHUN BARU v5
---// HAPUS blok "MODE TAHUN BARU v3" yang lama (dari baris komentar header sampai
+--// =====================================================================
+--// HAMA ADD-ON: MODE TAHUN BARU v6
+--// HAPUS blok "MODE TAHUN BARU v5" yang lama (dari baris komentar header sampai
 --// "end)()" miliknya), lalu tempel blok ini di tempat yang sama.
 --//
---// Perubahan v5:
---//  - SATU tombol: Mode Tahun Baru = sinematik + drone show + kembang api + musik
---//  - Drone show berurutan: 2027 -> HAPPY NEW YEAR -> hati -> bintang -> pohon Natal
---//    (saat tengah malam / hitung mundur selesai langsung lompat ke HAPPY NEW YEAR)
---//  - Tambahan meriah: konfeti 3D + konfeti layar, lampu sorot menyapu langit,
---//    12 air mancur api, kembang api baru (ring, spiral, bintang), kamera berguncang
---//    saat puncak, flash layar, teks HAPPY NEW YEAR berkilau
---//  - Slider volume petasan & keramaian kembang api tetap ada
+--// Perubahan v6:
+--//  - Air mancur api DIHAPUS.
+--//  - Roket kembang api sekarang model 3D asli: badan, hidung emas, sirip, tongkat,
+--//    api ekor + jejak, terbang berputar kecil lalu meledak.
+--//  - Ledakan lebih banyak & beragam: peony + pistil, chrysanthemum, willow, horsetail,
+--//    palm, saturn, ring, spiral, double (dua lapis), crossette (pecah jadi silang),
+--//    cluster (3 ledakan sekaligus), hati, bintang. Asap tertinggal di langit.
+--//  - Drone lebih detail: badan, 4 baling-baling berputar, lampu LED + halo cahaya.
+--//  - Balon udara 3D (biasa + metalik) naik dengan tali, lampion langit lebih detail
+--//    (rangka, api, cahaya), 8 lampu sorot dengan rumah lampu + inti cahaya.
+--//  - Konfeti lebih banyak, puncak tengah malam lebih besar.
+--//  - HP: efek otomatis diturunkan (NY.DETAIL = false). Mau paksa detail penuh di HP?
+--//    Ubah NY.DETAIL jadi true. HP lag? Turunkan NY.MAX_DRONES / NY.MAX_STREAKS.
 --// Semua efek cuma terlihat di layar sendiri.
 --// =====================================================================
 ;(function()
     local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
     local rnd, PI, rgb = math.random, math.pi, Color3.fromRGB
+    local touch = UserInputService.TouchEnabled
 
     local NY = {
         MUSIC_ID = "74244279298033",   -- ID angka / "rbxassetid://..." / nama file .mp3 di workspace
@@ -9076,9 +9097,13 @@ end)()
         MUSIC_LOOP = true,
         BOOM_ID = "",                  -- opsional: ID suara ledakan sendiri (kosong = dibuat otomatis)
         CINE_TIME = 70,                -- lama sinematik (detik)
-        MAX_STREAKS = 300,             -- turunkan kalau HP lag
-        MAX_DRONES = 150,              -- turunkan kalau HP lag (mis. 90)
+        DETAIL = not touch,            -- true = model penuh (baling-baling, asap, dll). HP default false
+        MAX_STREAKS = touch and 240 or 420,
+        MAX_DRONES = 150,              -- turunkan kalau lag (mis. 90)
+        BALLOONS = touch and 14 or 28,
+        LANTERNS = touch and 16 or 32,
     }
+    local Q = NY.DETAIL and 1 or 0.6 -- pengali jumlah percikan
 
     local cfg = Settings.data.newyear
     if type(cfg) ~= "table" then
@@ -9087,7 +9112,7 @@ end)()
     end
     cfg.power = math.clamp(tonumber(cfg.power) or 3, 1, 10)
     cfg.sfx = math.clamp(tonumber(cfg.sfx) or 70, 0, 100)
-    cfg.cine, cfg.drone = true, true -- sekarang satu paket, tidak ada toggle terpisah
+    cfg.cine, cfg.drone = true, true -- satu paket, tidak ada toggle terpisah
     local function persist()
         Settings.set("newyear", cfg)
     end
@@ -9100,9 +9125,13 @@ end)()
     local TARGET = DateTime.fromLocalTime(2027, 1, 1, 0, 0, 0).UnixTimestamp
 
     local active, folder, conn, hud, music, cine, confetti = false, nil, nil, nil, nil, nil, nil
-    local streaks, lanterns, fountains, drones, beams = {}, {}, {}, {}, {}
+    local streaks, floaters, rockets, drones, beams = {}, {}, {}, {}, {}
     local timer, hudTimer, nightTimer, clock = 0, 0, 0, 0
     local previewUntil, finaleDone, oldClock, lastNumber = nil, false, nil, nil
+
+    local function kp(t, v)
+        return NumberSequenceKeypoint.new(t, v)
+    end
 
     local function part(size, color, pos, shape, mat, trans)
         local p = Instance.new("Part")
@@ -9119,6 +9148,15 @@ end)()
 
     local function ball(pos, d, color)
         return part(V3(d, d, d), color, pos, Enum.PartType.Ball)
+    end
+
+    -- bentuk lonjong (balon, lampion): blok + mesh bola
+    local function oval(size, color, pos, mat, trans)
+        local p = part(size, color, pos, nil, mat or Enum.Material.SmoothPlastic, trans)
+        local m = Instance.new("SpecialMesh")
+        m.MeshType = Enum.MeshType.Sphere
+        m.Parent = p
+        return p
     end
 
     local function trailOn(p, color, width, life)
@@ -9238,7 +9276,7 @@ end)()
         task.delay(3, function() s:Destroy() end)
     end
 
-    --// ---------- bentuk titik: huruf, hati, bintang, pohon ----------
+    --// ---------- bentuk titik: huruf, hati, bintang ----------
     local GLYPHS = {
         ["2"] = { { { 0, 4.8 }, { 1, 6 }, { 3, 6 }, { 4, 4.8 }, { 4, 3.8 }, { 0, 0 }, { 4, 0 } } },
         ["0"] = { { { 1, 6 }, { 3, 6 }, { 4, 4.8 }, { 4, 1.2 }, { 3, 0 }, { 1, 0 }, { 0, 1.2 }, { 0, 4.8 }, { 1, 6 } } },
@@ -9328,33 +9366,59 @@ end)()
     local starFx = nil
 
     --// ---------- kembang api ----------
+    -- asap yang tertinggal di langit setelah ledakan
+    local function smokePuff(pos, color)
+        if not folder then return end
+        local p = part(V3(6, 6, 6), WHITE, pos, nil, nil, 1)
+        local e = Instance.new("ParticleEmitter")
+        e.Name = "HamaVisualSmoke"
+        e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+        e.Color = ColorSequence.new(color:Lerp(rgb(70, 70, 82), 0.78), rgb(58, 58, 70))
+        e.LightEmission, e.LightInfluence, e.Rate = 0.22, 0.25, 0
+        e.Size = NumberSequence.new({ kp(0, 6), kp(1, 24) })
+        e.Transparency = NumberSequence.new({ kp(0, 1), kp(0.15, 0.55), kp(1, 1) })
+        e.Lifetime = NumberRange.new(4, 7)
+        e.Speed = NumberRange.new(2, 9)
+        e.SpreadAngle = Vector2.new(180, 180)
+        e.Drag = 1.2
+        e.Parent = p
+        e:Emit(NY.DETAIL and 10 or 5)
+        task.delay(8, function() p:Destroy() end)
+    end
+
     local function flash(pos, color)
+        if not folder then return end
         local f = ball(pos, 3, color:Lerp(WHITE, 0.6))
-        tween(f, { Size = V3(18, 18, 18), Transparency = 1 }, 0.4)
+        tween(f, { Size = V3(22, 22, 22), Transparency = 1 }, 0.45)
         local l = Instance.new("PointLight")
-        l.Color, l.Range, l.Brightness, l.Shadows = color, 60, 5, false
+        l.Color, l.Range, l.Brightness, l.Shadows = color, 70, 6, false
         l.Parent = f
-        tween(l, { Brightness = 0 }, 1)
+        tween(l, { Brightness = 0 }, 1.1)
         if os.clock() - lastBoom > 0.1 then
             lastBoom = os.clock()
             play("boom", 0.8)
         end
         if cine then cine.punch = math.min(1, (cine.punch or 0) + 0.06) end
-        task.delay(1.2, function() f:Destroy() end)
+        if NY.DETAIL or rnd() < 0.4 then smokePuff(pos, color) end
+        task.delay(1.3, function() f:Destroy() end)
     end
 
-    local function streak(pos, vel, color, grav, drag, life, size, trailLife)
+    local function streak(pos, vel, color, grav, drag, life, size, trailLife, onDie)
         if #streaks >= NY.MAX_STREAKS then return end
         local p = ball(pos, size, color)
         trailOn(p, color, size, trailLife)
-        streaks[#streaks + 1] = { p = p, pos = pos, vel = vel, grav = grav, drag = drag, life = 0, max = life * (0.8 + rnd() * 0.4) }
+        streaks[#streaks + 1] = {
+            p = p, pos = pos, vel = vel, grav = grav, drag = drag, life = 0,
+            max = life * (0.8 + rnd() * 0.4), onDie = onDie,
+        }
     end
 
-    local function sphere(pos, n, speed, color, grav, drag, life, size, trailLife)
+    local function sphere(pos, n, speed, color, grav, drag, life, size, trailLife, onDie)
+        n = math.max(6, math.floor(n * Q))
         for i = 1, n do
             local y = 1 - (i - 0.5) / n * 2
             local r, a = math.sqrt(1 - y * y), i * 2.39996
-            streak(pos, V3(math.cos(a) * r, y, math.sin(a) * r) * speed, color, grav, drag, life, size, trailLife)
+            streak(pos, V3(math.cos(a) * r, y, math.sin(a) * r) * speed, color, grav, drag, life, size, trailLife, onDie)
         end
     end
 
@@ -9379,16 +9443,21 @@ end)()
 
     local BURSTS = {
         peony = function(pos, c)
-            sphere(pos, 46, 48, c, 12, 1.7, 1.8, 0.9, 0.45)
+            sphere(pos, 60, 50, c, 12, 1.7, 1.9, 0.9, 0.45)
+            sphere(pos, 18, 22, WHITE, 12, 1.7, 1.5, 0.7, 0.3) -- pistil putih di tengah
             crackle(pos, c)
         end,
         chrysant = function(pos, c)
-            sphere(pos, 40, 54, c, 10, 1.6, 2, 0.8, 0.7)
-            sphere(pos, 24, 27, COLORS[rnd(#COLORS)], 10, 1.6, 1.8, 1, 0.5)
+            sphere(pos, 52, 56, c, 10, 1.6, 2.1, 0.8, 0.8)
+            sphere(pos, 28, 28, COLORS[rnd(#COLORS)], 10, 1.6, 1.9, 1, 0.55)
         end,
         willow = function(pos)
-            sphere(pos, 44, 34, GOLD, 17, 1.2, 3.4, 0.55, 1.5)
+            sphere(pos, 52, 34, GOLD, 17, 1.2, 3.6, 0.55, 1.6)
             crackle(pos, GOLD)
+        end,
+        horsetail = function(pos)
+            sphere(pos, 40, 26, GOLD, 22, 0.8, 4.2, 0.5, 1.8)
+            sphere(pos, 14, 14, WHITE, 18, 1, 3, 0.6, 1.2)
         end,
         palm = function(pos, c)
             for i = 1, 9 do
@@ -9401,30 +9470,66 @@ end)()
         end,
         saturn = function(pos, c)
             local tilt = ANG(0.5 + rnd() * 0.5, rnd() * 6, 0.4)
-            for i = 1, 36 do
-                local a = i / 36 * PI * 2
+            local n = math.max(12, math.floor(40 * Q))
+            for i = 1, n do
+                local a = i / n * PI * 2
                 streak(pos, tilt:VectorToWorldSpace(V3(math.cos(a), 0, math.sin(a))) * 52, c, 6, 1.7, 1.9, 0.9, 0.35)
             end
-            sphere(pos, 22, 20, WHITE, 8, 1.8, 1.4, 0.8, 0.25)
+            sphere(pos, 24, 20, WHITE, 8, 1.8, 1.4, 0.8, 0.25)
         end,
         ring = function(pos, c)
             local view = viewFacing(pos) * ANG(rnd() * 0.9 - 0.45, rnd() * 0.9 - 0.45, 0)
-            for i = 1, 44 do
-                local a = i / 44 * PI * 2
+            local n = math.max(16, math.floor(48 * Q))
+            for i = 1, n do
+                local a = i / n * PI * 2
                 streak(pos, (view.RightVector * math.cos(a) + view.UpVector * math.sin(a)) * 44, c, 5, 1.6, 1.9, 0.9, 0.4)
             end
             sphere(pos, 16, 16, WHITE, 8, 1.8, 1.2, 0.7, 0.2)
         end,
         spiral = function(pos, c)
             local view = viewFacing(pos)
-            for i = 1, 54 do
+            local n = math.max(24, math.floor(58 * Q))
+            for i = 1, n do
                 local a = i * 0.45
                 local sp = 10 + i * 0.75
                 streak(pos, (view.RightVector * math.cos(a) + view.UpVector * math.sin(a)) * sp, (i % 2 == 0) and c or GOLD, 5, 1.3, 2.2, 0.8, 0.5)
             end
         end,
+        double = function(pos, c)
+            local c2 = COLORS[rnd(#COLORS)]
+            sphere(pos, 50, 58, c, 11, 1.6, 2, 0.9, 0.5)
+            sphere(pos, 30, 30, c2, 11, 1.6, 1.9, 0.9, 0.5)
+            sphere(pos, 10, 12, WHITE, 8, 1.8, 1.4, 0.8, 0.25)
+        end,
+        crossette = function(pos, c)
+            sphere(pos, 14, 38, c, 10, 1.4, 1.0, 1.0, 0.5, function(p, v)
+                local dir = (v.Magnitude > 0.1) and v.Unit or V3(0, 1, 0)
+                local side = dir:Cross(V3(0, 1, 0))
+                if side.Magnitude < 0.1 then side = V3(1, 0, 0) end
+                side = side.Unit
+                local up = dir:Cross(side)
+                for _, d in ipairs({ side, -side, up, -up }) do
+                    streak(p, dir * 8 + d * 26, c, 12, 1.5, 1.1, 0.7, 0.3)
+                end
+            end)
+        end,
+        cluster = function(pos, c)
+            for k = 1, 3 do
+                local off = V3(rnd(-20, 20), rnd(-9, 9), rnd(-20, 20))
+                local cc = (k == 1) and c or COLORS[rnd(#COLORS)]
+                task.delay(k * 0.18, function()
+                    if folder then
+                        flash(pos + off, cc)
+                        sphere(pos + off, 36, 40, cc, 12, 1.7, 1.7, 0.8, 0.4)
+                    end
+                end)
+            end
+        end,
     }
-    local KINDS = { "peony", "peony", "chrysant", "chrysant", "willow", "palm", "saturn", "heart", "ring", "spiral", "star" }
+    local KINDS = {
+        "peony", "peony", "chrysant", "chrysant", "willow", "horsetail", "palm", "saturn", "heart",
+        "ring", "spiral", "star", "double", "double", "crossette", "cluster",
+    }
 
     -- titik berbentuk (hati / bintang / tulisan), menghadap kamera
     local function shape(pos, points, color, size, hold)
@@ -9446,12 +9551,68 @@ end)()
         end
     end
 
+    local function explode(to, color, kind)
+        if not folder then return end
+        flash(to, color)
+        if kind == "year" then
+            shape(to, textPoints({ "2027" }, 3.8, 0.65), rgb(255, 210, 80), 2.2, 4.5)
+        elseif kind == "heart" then
+            shape(to, heartPoints(), rgb(255, 60, 120), 2, 1.3)
+        elseif kind == "star" then
+            starFx = starFx or polyPoints(starVerts(24, 9.6), 2.6)
+            shape(to, starFx, rgb(255, 230, 120), 2.1, 1.6)
+        else
+            (BURSTS[kind] or BURSTS.peony)(to, color)
+        end
+    end
+
+    -- roket 3D v7: fuselage silinder metalik, nosecone runcing emas, 4 sirip delta, nozzle plasma
+    local function newRocket(from, to, color, kind)
+        if not folder or #rockets > 28 then return end
+        local parts, offs = {}, {}
+        local SP, MT = Enum.Material.SmoothPlastic, Enum.Material.Metal
+        local function add(p, off)
+            parts[#parts + 1], offs[#offs + 1] = p, off
+            return p
+        end
+        -- Badan silinder ramping
+        local body = add(part(V3(3.1, 0.68, 0.68), color, from, Enum.PartType.Cylinder, MT), ANG(0, PI / 2, 0))
+        body.Reflectance = 0.25
+        -- Ring emas depan & belakang
+        add(part(V3(0.28, 0.76, 0.76), GOLD, from, Enum.PartType.Cylinder, MT), CF(0, 0, -1.1) * ANG(0, PI / 2, 0))
+        add(part(V3(0.28, 0.74, 0.74), GOLD, from, Enum.PartType.Cylinder, MT), CF(0, 0, 1.15) * ANG(0, PI / 2, 0))
+        -- Nosecone runcing emas (Wedge-like sphere taper)
+        local nose = add(part(V3(0.72, 0.72, 1.45), GOLD, from, Enum.PartType.Ball, MT), CF(0, 0, -1.95))
+        nose.Reflectance = 0.35
+        -- 4 sirip delta modern (WedgePart)
+        for i = 0, 3 do
+            local fin = Instance.new("WedgePart")
+            fin.Size = Vector3.new(0.10, 0.88, 1.25)
+            fin.Color = (i % 2 == 0) and WHITE or GOLD
+            fin.Material = SP
+            fin.Anchored, fin.CanCollide, fin.CanQuery, fin.CanTouch, fin.CastShadow = true, false, false, false, false
+            fin.CFrame = CF(from)
+            fin.Parent = folder
+            add(fin, ANG(0, 0, i * PI / 2) * CF(0, 0.62, 1.1) * ANG(0, PI, 0))
+        end
+        -- Nozzle hitam metalik & inti plasma
+        add(part(V3(0.38, 0.56, 0.56), rgb(28, 30, 38), from, Enum.PartType.Cylinder, MT), CF(0, 0, 1.65) * ANG(0, PI / 2, 0))
+        local flame = add(part(V3(0.55, 0.55, 1.35), rgb(255, 190, 75), from, Enum.PartType.Ball, Enum.Material.Neon), CF(0, 0, 2.2))
+        trailOn(flame, color, 1.1, 0.7)
+        local tail = emitter(flame, GOLD, 1.5, 0.3, 0.8, 1, 5)
+        tail.SpreadAngle, tail.Rate = Vector2.new(30, 30), 70
+        rockets[#rockets + 1] = {
+            parts = parts, offs = offs, from = from, to = to, t = 0,
+            dur = 1.25 + rnd() * 0.35, color = color, kind = kind, ph = rnd() * 6,
+        }
+    end
+
     local function launch(kind)
         if not folder then return end
         local camera = Workspace.CurrentCamera
         local origin, yaw, spread = camera.CFrame.Position, nil, 1
         if cine then
-            origin, yaw, spread = cine.origin, math.atan2(cine.front.Z, cine.front.X), 0.55
+            origin, yaw, spread = cine.origin, math.atan2(cine.front.Z, cine.front.X), 0.6
         else
             local look = camera.CFrame.LookVector
             yaw = math.atan2(look.Z, look.X)
@@ -9459,34 +9620,13 @@ end)()
         local year = kind == "year"
         local ang = yaw + (year and 0 or (rnd() - 0.5) * 2 * spread)
         local far = #drones > 0 -- di belakang drone supaya tulisan tidak ketutup
-        local d = year and 170 or (far and rnd(190, 250) or rnd(95, 165))
+        local d = year and 170 or (far and rnd(190, 260) or rnd(95, 165))
         local from = V3(origin.X + math.cos(ang) * d, origin.Y - 8, origin.Z + math.sin(ang) * d)
-        local to = from + V3(0, year and 95 or (far and rnd(115, 165) or rnd(65, 115)), 0)
+        local to = from + V3(0, year and 95 or (far and rnd(115, 170) or rnd(65, 120)), 0)
         local color = COLORS[rnd(#COLORS)]
 
         if rnd() < 0.6 then play("whistle", 0.3) end
-        local rocket = ball(from, 1.1, GOLD)
-        trailOn(rocket, color, 1.1, 0.6)
-        local tail = emitter(rocket, GOLD, 1.4, 0.3, 0.8, 1, 5)
-        tail.SpreadAngle, tail.Rate = Vector2.new(30, 30), 60
-        tween(rocket, { Position = to }, 1.4, Enum.EasingStyle.Quad)
-
-        task.delay(1.4, function()
-            if not rocket.Parent then return end
-            rocket:Destroy()
-            kind = kind or KINDS[rnd(#KINDS)]
-            flash(to, color)
-            if kind == "year" then
-                shape(to, textPoints({ "2027" }, 3.8, 0.65), rgb(255, 210, 80), 2.2, 4.5)
-            elseif kind == "heart" then
-                shape(to, heartPoints(), rgb(255, 60, 120), 2, 1.3)
-            elseif kind == "star" then
-                starFx = starFx or polyPoints(starVerts(24, 9.6), 2.6)
-                shape(to, starFx, rgb(255, 230, 120), 2.1, 1.6)
-            else
-                BURSTS[kind](to, color)
-            end
-        end)
+        newRocket(from, to, color, kind or KINDS[rnd(#KINDS)])
     end
 
     local function salvo(count, gap)
@@ -9497,7 +9637,7 @@ end)()
         end
     end
 
-    --// ---------- lampion, air mancur, lampu sorot, konfeti ----------
+    --// ---------- balon, lampion, lampu sorot, konfeti ----------
     local ray = RaycastParams.new()
     ray.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -9507,10 +9647,10 @@ end)()
         return root and root.Position or Workspace.CurrentCamera.CFrame.Position
     end
 
-    local function resetLantern(l, center, anywhere)
-        local a, d = rnd() * PI * 2, rnd(30, 100)
+    local function resetFloater(l, center, anywhere)
+        local a, d = rnd() * PI * 2, rnd(l.near, l.far)
         l.x, l.z = center.X + math.cos(a) * d, center.Z + math.sin(a) * d
-        l.y = center.Y + (anywhere and rnd(0, 90) or -4)
+        l.y = center.Y + (anywhere and rnd(0, l.top * 0.8) or -6)
     end
 
     local function groundAt(spot)
@@ -9526,17 +9666,14 @@ end)()
             e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
             e.Color = colorSeq
             e.LightEmission, e.LightInfluence = 0.5, 0
-            e.Size = NumberSequence.new(0.7)
-            e.Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0),
-                NumberSequenceKeypoint.new(0.85, 0), NumberSequenceKeypoint.new(1, 1),
-            })
+            e.Size = NumberSequence.new(0.75)
+            e.Transparency = NumberSequence.new({ kp(0, 1), kp(0.1, 0), kp(0.85, 0), kp(1, 1) })
             e.Lifetime = NumberRange.new(6, 9)
-            e.Speed = NumberRange.new(5, 11)
+            e.Speed = NumberRange.new(5, 12)
             e.EmissionDirection = Enum.NormalId.Bottom
-            e.SpreadAngle = Vector2.new(25, 25)
+            e.SpreadAngle = Vector2.new(28, 28)
             e.Rotation = NumberRange.new(0, 360)
-            e.RotSpeed = NumberRange.new(-180, 180)
+            e.RotSpeed = NumberRange.new(-200, 200)
             e.Acceleration = V3(0, -2, 0)
             e.Rate = rate
             e.Parent = p
@@ -9547,67 +9684,112 @@ end)()
             ColorSequenceKeypoint.new(0.4, rgb(80, 235, 130)), ColorSequenceKeypoint.new(0.6, rgb(70, 210, 255)),
             ColorSequenceKeypoint.new(0.8, rgb(180, 100, 255)), ColorSequenceKeypoint.new(1, rgb(255, 110, 200)),
         })
-        local base = 4 + cfg.power * 1.5
-        confetti = { part = p, a = em(rainbow, base), b = em(ColorSequence.new(GOLD, WHITE), base * 0.5), base = base }
+        local base = 5 + cfg.power * 1.8
+        confetti = { part = p, a = em(rainbow, base), b = em(ColorSequence.new(GOLD, WHITE), base * 0.6), base = base }
     end
 
     local function burstConfetti()
         if not confetti then return end
-        confetti.a.Rate, confetti.b.Rate = 70, 35
-        confetti.a:Emit(120)
-        confetti.b:Emit(60)
+        confetti.a.Rate, confetti.b.Rate = 90, 50
+        confetti.a:Emit(160)
+        confetti.b:Emit(90)
         task.delay(14, function()
             if confetti then
-                confetti.a.Rate, confetti.b.Rate = confetti.base, confetti.base * 0.5
+                confetti.a.Rate, confetti.b.Rate = confetti.base, confetti.base * 0.6
             end
         end)
     end
 
+    local LANTERN_TINTS = {
+        rgb(255, 150, 60), rgb(255, 190, 80), rgb(255, 110, 70), rgb(255, 215, 120), rgb(255, 130, 110),
+    }
+    local BALLOON_COLORS = {
+        rgb(255, 196, 60), rgb(235, 235, 245), rgb(255, 70, 90), rgb(70, 170, 255),
+        rgb(255, 110, 190), rgb(90, 235, 140), rgb(190, 110, 255),
+    }
+
+    local function buildLantern(center)
+        -- Lampion bulat tradisional v7: kubah kertas menyala, cincin emas/bambu, inti api & rumbai bawah
+        local s = 0.85 + rnd() * 0.7
+        local tint = LANTERN_TINTS[rnd(#LANTERN_TINTS)]
+        local wood = rgb(92, 46, 24)
+        local l = {
+            kind = "lantern", speed = 1.4 + rnd() * 2, ph = rnd() * 6, near = 30, far = 110, top = 110,
+            parts = {}, offs = {},
+        }
+        local function add(p, off)
+            l.parts[#l.parts + 1], l.offs[#l.offs + 1] = p, off
+            return p
+        end
+        add(oval(V3(2.3, 2.85, 2.3) * s, tint, center, Enum.Material.Neon, 0.24), CF()) -- kubah kertas bulat menyala
+        add(oval(V3(1.9, 2.25, 1.9) * s, rgb(255, 232, 165), center, Enum.Material.Neon, 0.42), CF(0, -0.15 * s, 0)) -- gradasi hangat inti
+        -- Cincin bambu atas & bawah
+        add(part(V3(0.16, 1.45, 1.45) * s, wood, center, Enum.PartType.Cylinder, Enum.Material.Wood), CF(0, 1.32 * s, 0) * ANG(0, 0, PI / 2))
+        add(part(V3(0.16, 1.25, 1.25) * s, wood, center, Enum.PartType.Cylinder, Enum.Material.Wood), CF(0, -1.32 * s, 0) * ANG(0, 0, PI / 2))
+        add(part(V3(0.08, 1.52, 1.52) * s, GOLD, center, Enum.PartType.Cylinder, Enum.Material.Metal), CF(0, 1.38 * s, 0) * ANG(0, 0, PI / 2))
+        add(part(V3(0.08, 1.32, 1.32) * s, GOLD, center, Enum.PartType.Cylinder, Enum.Material.Metal), CF(0, -1.38 * s, 0) * ANG(0, 0, PI / 2))
+        -- Rumbai emas gantung di bawah
+        add(part(V3(0.10, 0.9, 0.10) * s, GOLD, center, nil, Enum.Material.SmoothPlastic), CF(0, -1.85 * s, 0))
+        add(oval(V3(0.32, 0.42, 0.32) * s, rgb(230, 56, 56), center, Enum.Material.Fabric), CF(0, -2.35 * s, 0))
+        local flame = add(part(V3(0.65, 0.65, 0.65) * s, rgb(255, 240, 180), center, Enum.PartType.Ball, Enum.Material.Neon), CF(0, -0.9 * s, 0))
+        add(part(V3(6.4, 6.4, 6.4) * s, tint, center, Enum.PartType.Ball, Enum.Material.Neon, 0.91), CF(0, -0.1 * s, 0)) -- halo lembut
+        if rnd() < 0.25 then
+            local light = Instance.new("PointLight")
+            light.Color, light.Range, light.Brightness, light.Shadows = tint, 16, 1.4, false
+            light.Parent = flame
+        end
+        resetFloater(l, center, true)
+        return l
+    end
+
+    local function buildBalloon(center)
+        -- Balon pear-shape metalik glossy v7 dengan pita emas & tali halus
+        local c = BALLOON_COLORS[rnd(#BALLOON_COLORS)]
+        local b = {
+            kind = "balloon", speed = 2.2 + rnd() * 2.5, ph = rnd() * 6, near = 14, far = 85, top = 130,
+            parts = {}, offs = {},
+        }
+        local function add(p, off)
+            b.parts[#b.parts + 1], b.offs[#b.offs + 1] = p, off
+            return p
+        end
+        local top = add(oval(V3(2.6, 2.55, 2.6), c, center, Enum.Material.Metal), CF(0, 0.28, 0))
+        top.Reflectance = 0.38
+        local lower = add(oval(V3(1.9, 1.7, 1.9), c, center, Enum.Material.Metal), CF(0, -0.58, 0))
+        lower.Reflectance = 0.35
+        -- Kilau highlight specular
+        add(oval(V3(0.55, 0.95, 0.25), WHITE, center, Enum.Material.Neon, 0.55), CF(-0.68, 0.82, -0.68) * ANG(0.25, -0.7, 0.25))
+        -- Kerah pita emas & simpul bawah
+        add(part(V3(0.14, 0.62, 0.62), GOLD, center, Enum.PartType.Cylinder, Enum.Material.Metal), CF(0, -1.45, 0) * ANG(0, 0, PI / 2))
+        add(ball(center, 0.42, c:Lerp(rgb(255, 255, 255), 0.15)), CF(0, -1.62, 0))
+        add(part(V3(0.045, 4.8, 0.045), rgb(245, 232, 195), center, nil, Enum.Material.SmoothPlastic, 0.15), CF(0, -4.05, 0))
+        resetFloater(b, center, true)
+        return b
+    end
+
     local function buildDecor()
         local center = playerPos()
-        local red, dark = rgb(255, 120, 50), rgb(110, 30, 20)
-        for i = 1, 18 do
-            local l = { speed = 1.5 + rnd() * 2, ph = rnd() * 6, offs = { 0, 1.35, -1.3, -2.3 } }
-            l.parts = {
-                part(V3(2, 2.4, 2), red, center, nil, nil, 0.2),
-                part(V3(2.3, 0.3, 2.3), dark, center, nil, Enum.Material.SmoothPlastic),
-                part(V3(1.5, 0.3, 1.5), GOLD, center, nil, Enum.Material.Metal),
-                part(V3(0.3, 1.5, 0.3), rgb(230, 40, 40), center, nil, Enum.Material.Fabric),
-            }
-            if i % 4 == 0 then
-                local light = Instance.new("PointLight")
-                light.Color, light.Range, light.Shadows = rgb(255, 160, 80), 12, false
-                light.Parent = l.parts[1]
-            end
-            resetLantern(l, center, true)
-            lanterns[i] = l
-        end
         ray.FilterDescendantsInstances = { Workspace.CurrentCamera, LocalPlayer.Character }
-        -- 12 air mancur api: dua lingkaran
-        for i = 1, 12 do
-            local ring2 = i > 6
-            local a = (ring2 and (i - 6.5) or (i - 0.5)) / 6 * PI * 2
-            local radius = ring2 and 30 or 17
-            local pos = groundAt(center + V3(math.cos(a) * radius, 8, math.sin(a) * radius))
-            local color = COLORS[(i - 1) % #COLORS + 1]
-            local tube = part(V3(1.8, 1.4, 1.4), rgb(40, 40, 55), pos + V3(0, 0.9, 0), Enum.PartType.Cylinder, Enum.Material.Metal)
-            tube.CFrame = CF(pos + V3(0, 0.9, 0)) * ANG(0, 0, PI / 2)
-            part(V3(0.4, 1.7, 1.7), GOLD, pos + V3(0, 1.7, 0), Enum.PartType.Cylinder).CFrame = CF(pos + V3(0, 1.7, 0)) * ANG(0, 0, PI / 2)
-            local nozzle = part(V3(0.5, 0.5, 0.5), color, pos + V3(0, 2, 0), nil, nil, 1)
-            local e = emitter(nozzle, color, 0.9, 0.7, 1.2, 22, 34)
-            e.SpreadAngle, e.Acceleration, e.Rate = Vector2.new(11, 11), V3(0, -42, 0), 70
-            fountains[i] = e
+
+        for _ = 1, NY.LANTERNS do
+            floaters[#floaters + 1] = buildLantern(center)
         end
-        -- 6 lampu sorot yang menyapu langit
-        for i = 1, 6 do
-            local a = i / 6 * PI * 2 + 0.4
-            local base = groundAt(center + V3(math.cos(a) * 55, 8, math.sin(a) * 55))
-            local b = {
-                base = base + V3(0, 1, 0), ph = rnd() * 6, hue = i / 6,
-                p = part(V3(260, 5, 5), WHITE, base, Enum.PartType.Cylinder, Enum.Material.Neon, 0.88),
+        for _ = 1, NY.BALLOONS do
+            floaters[#floaters + 1] = buildBalloon(center)
+        end
+
+        -- 8 lampu sorot yang menyapu langit (rumah lampu + lensa + inti cahaya)
+        for i = 1, 8 do
+            local a = i / 8 * PI * 2 + 0.4
+            local base = groundAt(center + V3(math.cos(a) * 58, 8, math.sin(a) * 58))
+            local housing = part(V3(2.4, 3.2, 3.2), rgb(40, 42, 52), base + V3(0, 1.2, 0), Enum.PartType.Cylinder, Enum.Material.Metal)
+            housing.CFrame = CF(base + V3(0, 1.2, 0)) * ANG(0, 0, PI / 2)
+            ball(base + V3(0, 2.8, 0), 3.6, WHITE)
+            beams[i] = {
+                base = base + V3(0, 2.8, 0), ph = rnd() * 6, hue = i / 8,
+                p = part(V3(260, 5.5, 5.5), WHITE, base, Enum.PartType.Cylinder, Enum.Material.Neon, 0.88),
+                core = part(V3(260, 2, 2), WHITE, base, Enum.PartType.Cylinder, Enum.Material.Neon, 0.78),
             }
-            ball(base + V3(0, 1, 0), 4, WHITE)
-            beams[i] = b
         end
         buildConfetti()
     end
@@ -9704,15 +9886,32 @@ end)()
         for i = 1, N do
             local col, row = (i - 1) % 12, math.floor((i - 1) / 12)
             local pos = origin + front * (36 + row * 4) + side * ((col - 5.5) * 4) - V3(0, 2, 0)
-            local d = { pos = pos, from = pos, parts = {}, offs = {}, ph = rnd() * 6, u = i / N }
+            local d = { pos = pos, from = pos, parts = {}, offs = {}, spin = {}, ph = rnd() * 6, u = i / N }
             local function add(p, off)
                 d.parts[#d.parts + 1] = p
                 d.offs[#d.offs + 1] = off
                 return p
             end
-            d.light = add(ball(pos, 1.7, WHITE), CF(0, -0.35, 0))
-            add(part(V3(3.2, 0.18, 0.3), dark, pos, nil, metal), ANG(0, PI / 4, 0))
-            add(part(V3(3.2, 0.18, 0.3), dark, pos, nil, metal), ANG(0, -PI / 4, 0))
+            -- Drone quadcopter modern v7: sasis silinder aerodinamis, 4 rotor guard & bilah berputar, LED kubah terang
+            d.light = add(oval(V3(1.65, 0.9, 1.65), WHITE, pos, Enum.Material.Neon), CF(0, -0.25, 0))
+            d.halo = add(part(V3(4.8, 4.8, 4.8), WHITE, pos, Enum.PartType.Ball, Enum.Material.Neon, 0.87), CF(0, -0.2, 0))
+            add(part(V3(3.4, 0.16, 0.28), dark, pos, nil, metal), ANG(0, PI / 4, 0))
+            add(part(V3(3.4, 0.16, 0.28), dark, pos, nil, metal), ANG(0, -PI / 4, 0))
+            if NY.DETAIL then
+                add(part(V3(0.42, 1.45, 1.45), rgb(44, 48, 62), pos, Enum.PartType.Cylinder, metal), CF(0, 0.14, 0) * ANG(0, 0, PI / 2))
+                add(part(V3(0.14, 1.05, 1.05), rgb(90, 98, 122), pos, Enum.PartType.Cylinder, metal), CF(0, 0.36, 0) * ANG(0, 0, PI / 2))
+                for _, sx in ipairs({ -1, 1 }) do
+                    for _, sz in ipairs({ -1, 1 }) do
+                        -- Pelindung rotor (ring bulat tipis)
+                        add(part(V3(0.12, 1.35, 1.35), rgb(34, 38, 48), pos, Enum.PartType.Cylinder, metal, 0.25),
+                            CF(sx * 1.2, 0.16, sz * 1.2) * ANG(0, 0, PI / 2))
+                        -- Baling-baling putar
+                        add(part(V3(1.25, 0.04, 0.16), rgb(215, 228, 255), pos, nil, Enum.Material.SmoothPlastic, 0.2),
+                            CF(sx * 1.2, 0.24, sz * 1.2))
+                        d.spin[#d.parts] = sx * sz
+                    end
+                end
+            end
             drones[i] = d
         end
         setFormation(1)
@@ -9745,19 +9944,29 @@ end)()
             k = k * k * (3 - 2 * k)
             d.pos = d.from:Lerp(d.to, k)
             local base = CF(d.pos + V3(0, math.sin(clock * 2 + d.ph) * 0.25, 0))
-            d.light.Color = droneColor(form, d, i)
+            local col = droneColor(form, d, i)
+            d.light.Color = col
+            d.halo.Color = col
             for n, p in ipairs(d.parts) do
-                parts[#parts + 1], cfs[#cfs + 1] = p, base * d.offs[n]
+                local cf = base * d.offs[n]
+                local sp = d.spin[n]
+                if sp then
+                    cf = cf * ANG(0, clock * 45 * sp + d.ph, 0)
+                end
+                parts[#parts + 1], cfs[#cfs + 1] = p, cf
             end
         end
     end
 
     local function updateEffects(dt)
         local parts, cfs = {}, {}
+
+        -- percikan
         for i = #streaks, 1, -1 do
             local s = streaks[i]
             s.life = s.life + dt
             if s.life >= s.max then
+                if s.onDie then pcall(s.onDie, s.pos, s.vel) end
                 s.p:Destroy()
                 table.remove(streaks, i)
             else
@@ -9770,23 +9979,55 @@ end)()
                 parts[#parts + 1], cfs[#cfs + 1] = s.p, CF(s.pos)
             end
         end
-        local center = playerPos()
-        for _, l in ipairs(lanterns) do
-            l.y = l.y + l.speed * dt
-            if l.y > center.Y + 110 then
-                resetLantern(l, center, false)
-            end
-            local base = CF(l.x + math.sin(clock * 0.5 + l.ph) * 2, l.y, l.z) * ANG(0, 0, math.sin(clock + l.ph) * 0.08)
-            for k, p in ipairs(l.parts) do
-                parts[#parts + 1], cfs[#cfs + 1] = p, base * CF(0, l.offs[k], 0)
+
+        -- roket
+        for i = #rockets, 1, -1 do
+            local r = rockets[i]
+            r.t = r.t + dt
+            local k = math.min(1, r.t / r.dur)
+            local e = 1 - (1 - k) ^ 2
+            local wob = (1 - k) * 0.45
+            local pos = r.from:Lerp(r.to, e) + V3(math.sin(r.t * 18 + r.ph) * wob, 0, math.cos(r.t * 17 + r.ph) * wob)
+            local dir = r.to - r.from
+            local base = CFrame.lookAt(pos, pos + ((dir.Magnitude > 0.1) and dir.Unit or V3(0, 1, 0)))
+            if k >= 1 then
+                for _, p in ipairs(r.parts) do p:Destroy() end
+                table.remove(rockets, i)
+                explode(r.to, r.color, r.kind)
+            else
+                for n, p in ipairs(r.parts) do
+                    parts[#parts + 1], cfs[#cfs + 1] = p, base * r.offs[n]
+                end
             end
         end
+
+        -- balon + lampion
+        local center = playerPos()
+        for _, l in ipairs(floaters) do
+            l.y = l.y + l.speed * dt
+            if l.y > center.Y + l.top then
+                resetFloater(l, center, false)
+            end
+            local tilt = (l.kind == "balloon") and 0.12 or 0.08
+            local base = CF(l.x + math.sin(clock * 0.5 + l.ph) * 2.2, l.y, l.z + math.cos(clock * 0.4 + l.ph) * 1.6)
+                * ANG(math.sin(clock * 0.9 + l.ph) * tilt, 0, math.sin(clock + l.ph) * tilt)
+            for k, p in ipairs(l.parts) do
+                parts[#parts + 1], cfs[#cfs + 1] = p, base * l.offs[k]
+            end
+        end
+
+        -- lampu sorot
         for _, b in ipairs(beams) do
             local dir = V3(math.sin(clock * 0.45 + b.ph) * 0.55, 1, math.cos(clock * 0.38 + b.ph * 1.7) * 0.55).Unit
             local c = b.base + dir * 130
-            parts[#parts + 1], cfs[#cfs + 1] = b.p, CFrame.lookAt(c, c + dir) * ANG(0, PI / 2, 0)
-            b.p.Color = Color3.fromHSV((clock * 0.08 + b.hue) % 1, 0.45, 1)
+            local cf = CFrame.lookAt(c, c + dir) * ANG(0, PI / 2, 0)
+            parts[#parts + 1], cfs[#cfs + 1] = b.p, cf
+            parts[#parts + 1], cfs[#cfs + 1] = b.core, cf
+            local col = Color3.fromHSV((clock * 0.08 + b.hue) % 1, 0.45, 1)
+            b.p.Color = col
+            b.core.Color = col:Lerp(WHITE, 0.6)
         end
+
         if confetti then
             local cam = Workspace.CurrentCamera.CFrame
             local fwd = V3(cam.LookVector.X, 0, cam.LookVector.Z)
@@ -9879,17 +10120,19 @@ end)()
         else
             launch("year")
         end
-        salvo(60, 0.14)
+        salvo(touch and 70 or 100, 0.12)
+        task.delay(1.5, function() if active then launch("heart") end end)
+        task.delay(3, function() if active then launch("star") end end)
         burstConfetti()
-        uiConfetti(90, 4.5)
+        uiConfetti(110, 4.5)
         if hud then
-            hud.flash.BackgroundTransparency = 0.5
-            tween(hud.flash, { BackgroundTransparency = 1 }, 1.4)
+            hud.flash.BackgroundTransparency = 0.45
+            tween(hud.flash, { BackgroundTransparency = 1 }, 1.5)
         end
-        for i = 1, 4 do
+        for i = 1, 5 do
             task.delay(i * 2.5, function()
                 if active then
-                    uiConfetti(50, 4)
+                    uiConfetti(55, 4)
                     burstConfetti()
                 end
             end)
@@ -9930,6 +10173,7 @@ end)()
             if lastNumber ~= left then
                 lastNumber = left
                 pop(hud.bigScale)
+                launch()
                 launch()
             end
         elseif late then
@@ -10024,7 +10268,7 @@ end)()
             c.top.Size, c.bottom.Size = UDim2.new(1, 0, 0.1, 0), UDim2.new(1, 0, 0.1, 0)
             startMusic()
             buildDrones(c.front, c.origin)
-            salvo(24, 0.5)
+            salvo(30, 0.45)
             local yaw = math.atan2(-c.front.X, -c.front.Z)
             RunService:BindToRenderStep("HamaNewYearCine", Enum.RenderPriority.Camera.Value + 2, function(dt)
                 c.t = c.t + dt
@@ -10081,9 +10325,9 @@ end)()
         end
         conn, folder, hud, music, confetti = nil, nil, nil, nil, nil
         table.clear(streaks)
-        table.clear(lanterns)
+        table.clear(floaters)
+        table.clear(rockets)
         table.clear(drones)
-        table.clear(fountains)
         table.clear(beams)
         restoreNight()
     end
@@ -10116,10 +10360,11 @@ end)()
                 night()
             end
             local left = previewUntil and (previewUntil - os.clock()) or (TARGET - os.time())
-            if timer >= 2.2 - cfg.power * 0.18 and not (left > 0 and left <= 10) then
+            if timer >= 2.0 - cfg.power * 0.17 and not (left > 0 and left <= 10) then
                 timer = 0
                 launch()
-                if rnd(10) <= cfg.power - 4 then launch() end
+                if rnd(10) <= cfg.power - 3 then launch() end
+                if cfg.power >= 7 and rnd() < 0.4 then launch() end
             end
         end)
         track(conn)
@@ -10143,7 +10388,7 @@ end)()
         persist()
     end
 
-    local toggle = rowToggle(group, "Happy New Year", "Cinematic, drone show, kembang api, musik, konfeti", false, setMode)
+    local toggle = rowToggle(group, "Happy New Year", "Cinematic, drone show, kembang api, balon, lampion, musik", false, setMode)
     rowSlider(group, "Volume petasan", 0, 100, cfg.sfx, function(v)
         cfg.sfx = v
         persist()
@@ -14014,6 +14259,7 @@ end
 --// =====================================================================
 --// MINIMIZE (pop + fade) + DRAG UI
 --// =====================================================================
+local UIControl = {}
 do
     local animBusy = false
 
@@ -14087,10 +14333,1869 @@ do
         end)
     end
 
+    function UIControl.minimize()
+        if not Main.Visible then return end
+        minimizeUI()
+    end
+
+    function UIControl.restore()
+        if Main.Visible then return end
+        if MiniBtn.Visible then
+            restoreUI()
+        else
+            if animBusy then return end
+            animBusy = true
+            Main.Visible = true
+            MainScale.Scale = responsiveScale * 0.82
+            TweenService:Create(MainScale, TweenInfo.new(POP_IN_TIME, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = responsiveScale }):Play()
+            task.delay(POP_IN_TIME, function()
+                animBusy = false
+            end)
+        end
+    end
+
+    function UIControl.toggle()
+        if animBusy then return end
+        if Main.Visible then
+            minimizeUI()
+        else
+            UIControl.restore()
+        end
+    end
+
     MinBtn.MouseButton1Click:Connect(minimizeUI)
     makeDraggable(TopBar, Main, nil)
     makeDraggable(MiniBtn, MiniBtn, restoreUI)
 end
+
+--// =====================================================================
+--// HAMA ADD-ON: TAB OWNER (ANNOUNCEMENT + TARIK PENGGUNA HAMA)
+--// Hanya tampil untuk akun di daftar CREATORS (Owner).
+--// =====================================================================
+local OwnerUI = { onUsersUpdate = nil }
+;(function()
+    local ownerSet = {}
+    for _, uname in ipairs(CREATORS) do
+        ownerSet[string.lower(tostring(uname))] = true
+    end
+    if not ownerSet[string.lower(LocalPlayer.Name)] then
+        return -- sembunyikan tab sepenuhnya untuk non-owner
+    end
+
+    local TAB = "Owner"
+    table.insert(TAB_ORDER, TAB)
+    local tab = create("TextButton", {
+        Name = TAB, ZIndex = 2, BackgroundColor3 = C.Text, BackgroundTransparency = 1,
+        AutoButtonColor = false, Text = "", Parent = TabList,
+    })
+    corner(tab, 10)
+    tabs[TAB], pages[TAB] = tab, newPage(TAB)
+    tabLabels[TAB] = label({
+        Position = UDim2.new(0, 10, 0, 0), Size = UDim2.new(1, -14, 1, 0),
+        Text = "Owner", Font = F.Semi, Parent = tab,
+    })
+    tab.MouseEnter:Connect(function()
+        if currentTab ~= TAB then
+            tween(tab, { BackgroundTransparency = 0.93 }, 0.12)
+        end
+    end)
+    tab.MouseLeave:Connect(function()
+        if currentTab ~= TAB then
+            tween(tab, { BackgroundTransparency = 1 }, 0.12)
+        end
+    end)
+    tab.MouseButton1Click:Connect(function()
+        selectTab(TAB)
+    end)
+    for i, name in ipairs(TAB_ORDER) do
+        local t = tabs[name]
+        if t then
+            t.Position = UDim2.new(0, 0, 0, (i - 1) * 31)
+            t.Size = UDim2.new(1, 0, 0, 29)
+        end
+    end
+    TabList.Size = UDim2.new(1, 0, 0, #TAB_ORDER * 31)
+    if TabList.Parent and TabList.Parent:IsA("ScrollingFrame") then
+        TabList.Parent.CanvasSize = UDim2.new(0, 0, 0, #TAB_ORDER * 31)
+    end
+
+    local page = pages[TAB]
+    local o = seq()
+    pageHeader(page, o(), "Owner Panel", "Announcement & kontrol pengguna HAMA")
+
+    -- Bagian 1: Announcement Broadcast
+    sectionTitle(page, o(), "Announcement")
+    local annGroup = newGroup(page, o())
+
+    local inputRow = newRow(annGroup, 72)
+    local msgBox = create("TextBox", {
+        Position = UDim2.new(0, 12, 0, 10),
+        Size = UDim2.new(1, -24, 1, -20),
+        BackgroundColor3 = C.Cell2,
+        BackgroundTransparency = 0.2,
+        ClearTextOnFocus = false,
+        MultiLine = true,
+        TextWrapped = true,
+        Text = "",
+        PlaceholderText = "Tulis pengumuman buat semua pengguna HAMA...",
+        PlaceholderColor3 = C.Muted,
+        TextColor3 = C.Text,
+        Font = F.Medium,
+        TextSize = 13,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        Parent = inputRow,
+    })
+    corner(msgBox, 10)
+    create("UIPadding", {
+        PaddingTop = UDim.new(0, 8),
+        PaddingBottom = UDim.new(0, 8),
+        PaddingLeft = UDim.new(0, 10),
+        PaddingRight = UDim.new(0, 10),
+        Parent = msgBox,
+    })
+
+    local annType = "info"
+    rowSegment(annGroup, { "Info", "Event", "Penting" }, 1, function(choice)
+        annType = string.lower(choice)
+    end)
+
+    local btnRow = newRow(annGroup, 48)
+    local sendBtn = create("TextButton", {
+        Position = UDim2.new(0, 12, 0, 8),
+        Size = UDim2.new(0.64, -16, 0, 32),
+        BackgroundColor3 = C.Blue,
+        AutoButtonColor = false,
+        Text = "Kirim Announcement",
+        TextColor3 = C.White,
+        Font = F.Bold,
+        TextSize = 13,
+        Parent = btnRow,
+    })
+    corner(sendBtn, 9)
+    pressable(sendBtn, "Blue", "BlueHover")
+
+    local clearBtn = create("TextButton", {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -12, 0, 8),
+        Size = UDim2.new(0.36, -8, 0, 32),
+        BackgroundColor3 = C.Cell2,
+        AutoButtonColor = false,
+        Text = "Hapus Banner",
+        TextColor3 = C.Red,
+        Font = F.Semi,
+        TextSize = 12,
+        Parent = btnRow,
+    })
+    corner(clearBtn, 9)
+
+    sendBtn.MouseButton1Click:Connect(function()
+        local text = string.gsub(msgBox.Text or "", "^%s*(.-)%s*$", "%1")
+        if text == "" then
+            notify("Announcement", "Tulis pesannya dulu ya!", C.Orange)
+            return
+        end
+        if OwnerUI.sendAnnouncement then
+            OwnerUI.sendAnnouncement(text, annType)
+        end
+    end)
+    clearBtn.MouseButton1Click:Connect(function()
+        if OwnerUI.clearAnnouncement then
+            OwnerUI.clearAnnouncement()
+        end
+    end)
+
+    -- Bagian 2: Tarik Pengguna HAMA di server ini
+    sectionTitle(page, o(), "Tarik Pengguna HAMA (Server Ini)")
+    local pullGroup = newGroup(page, o())
+
+    local pullAllRow = newRow(pullGroup, 44)
+    label({
+        Position = UDim2.new(0, 14, 0, 0),
+        Size = UDim2.new(0.58, 0, 1, 0),
+        Text = "Pengguna aktif terdeteksi",
+        TextSize = 13,
+        Font = F.Medium,
+        Parent = pullAllRow,
+    })
+    local pullAllBtn = create("TextButton", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -12, 0.5, 0),
+        Size = UDim2.fromOffset(106, 28),
+        BackgroundColor3 = C.Purple,
+        AutoButtonColor = false,
+        Text = "Tarik Semua",
+        TextColor3 = C.White,
+        Font = F.Bold,
+        TextSize = 12,
+        Parent = pullAllRow,
+    })
+    corner(pullAllBtn, 8)
+    pullAllBtn.MouseButton1Click:Connect(function()
+        if OwnerUI.pullAll then OwnerUI.pullAll() end
+    end)
+
+    local listContainer = create("Frame", {
+        Size = UDim2.new(1, 0, 0, 42),
+        BackgroundTransparency = 1,
+        AutomaticSize = Enum.AutomaticSize.Y,
+        Parent = pullGroup,
+    })
+    create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Parent = listContainer })
+
+    local function renderUsers(userMap)
+        for _, ch in ipairs(listContainer:GetChildren()) do
+            if not ch:IsA("UIListLayout") then ch:Destroy() end
+        end
+        local found = 0
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and userMap[plr.UserId] then
+                found = found + 1
+                local row = create("Frame", {
+                    Size = UDim2.new(1, 0, 0, 42),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = found,
+                    Parent = listContainer,
+                })
+                create("Frame", {
+                    Position = UDim2.new(0, 14, 0, 0),
+                    Size = UDim2.new(1, -28, 0, 1),
+                    BackgroundColor3 = C.Sep,
+                    BackgroundTransparency = 0.85,
+                    BorderSizePixel = 0,
+                    Parent = row,
+                })
+                label({
+                    Position = UDim2.new(0, 14, 0, 0),
+                    Size = UDim2.new(1, -104, 1, 0),
+                    Text = plr.DisplayName .. " (@" .. plr.Name .. ")",
+                    TextSize = 12,
+                    Font = F.Medium,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    Parent = row,
+                })
+                local pBtn = create("TextButton", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -12, 0.5, 0),
+                    Size = UDim2.fromOffset(72, 26),
+                    BackgroundColor3 = C.Blue,
+                    AutoButtonColor = false,
+                    Text = "Tarik",
+                    TextColor3 = C.White,
+                    Font = F.Bold,
+                    TextSize = 12,
+                    Parent = row,
+                })
+                corner(pBtn, 7)
+                pBtn.MouseButton1Click:Connect(function()
+                    if OwnerUI.pullUser then OwnerUI.pullUser(plr) end
+                end)
+            end
+        end
+        if found == 0 then
+            local empty = create("Frame", {
+                Size = UDim2.new(1, 0, 0, 42),
+                BackgroundTransparency = 1,
+                Parent = listContainer,
+            })
+            label({
+                Size = UDim2.new(1, 0, 1, 0),
+                Text = "Belum ada pengguna HAMA lain di server ini",
+                TextSize = 12,
+                TextColor3 = C.Muted,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                Parent = empty,
+            })
+        end
+    end
+
+    OwnerUI.onUsersUpdate = renderUsers
+    renderUsers({})
+    sectionFooter(page, o(), "Tab ini hanya terlihat oleh owner terdaftar di CREATORS.")
+end)()
+
+--// =====================================================================
+--// HAMA ADD-ON: TAB LARPING VERSI KURO
+--//
+--// PASANG:
+--// Tempel blok ini TEPAT SEBELUM "--// HAMA ADD-ON: UI NATAL", di bawah blok
+--// Home / Preset Fly. Blok Larping lama TIDAK perlu dihapus: blok ini mengosongkan
+--// halaman Larping lama lalu membangunnya ulang. (Daftar teman di tab Utility tetap jalan.)
+--//
+--// Isi (dari Kuro): Korblox Deathspeaker kaki kanan / kiri, Headless, daftar item
+--// visual dengan efek, Atur Item (ukuran, posisi XYZ, rotasi XYZ, efek on/off),
+--// pasang ulang otomatis setelah respawn.
+--// Daftar item: bawaan (19 item dari larping_items.lua). Script juga mencoba memuat
+--// daftar terbaru dari repo Kuro. Punya link sendiri? Isi CFG.DATA_URL.
+--//
+--// TIDAK DIBAWA: sinkronisasi Firebase KurooHUB (mengirim UserId + nama kamu ke database
+--// Kuro supaya sesama pengguna saling melihat). Larping di sini hanya tampil di layarmu.
+--// =====================================================================
+;(function()
+    local TAB = "Larping"
+    local page = pages[TAB]
+    if not page then return end
+
+    local CFG = {
+        DATA_URL = "", -- link raw larping_items.lua (kosong = coba tebakan di bawah)
+    }
+    local DATA_GUESSES = {
+        "https://raw.githubusercontent.com/KurooNeko874/Universal-Script/refs/heads/main/assets/larping_items.lua",
+        "https://raw.githubusercontent.com/KurooNeko874/Universal-Script/refs/heads/main/data/larping_items.lua",
+        "https://raw.githubusercontent.com/KurooNeko874/Universal-Script/refs/heads/main/larping_items.lua",
+    }
+
+    --// =================================================================
+    --// DATA ITEM BAWAAN (dari larping_items.lua Kuro)
+    --// =================================================================
+    local BUILTIN_ITEMS = {
+        { Name = "8-Bit Royal Crown", AssetId = 10159600649, MeshId = "rbxassetid://10138606900", TextureId = "rbxassetid://10138606949", EffectType = "8BitCrown" },
+        { Name = "Spec Beta Biograft Energy Sword", AssetId = 14876573, MeshId = "rbxassetid://11996935", TextureId = "rbxassetid://14876424", EffectType = "DiamondSparkles", IsGear = true },
+        { Name = "St Patrick's Day Fairy", AssetId = 226189871, MeshId = "rbxassetid://226143404", TextureId = "rbxassetid://226143506", EffectType = "GreenSparkles" },
+        { Name = "Winter Fairy", AssetId = 141742418, MeshId = "rbxassetid://128216670", TextureId = "rbxassetid://141740743", EffectType = "CyanSparkles" },
+        { Name = "8-Bit HP Bar", AssetId = 10159610478, EffectType = "Native" },
+        { Name = "8-Bit Extra Life", AssetId = 10159606132, EffectType = "Native" },
+        { Name = "8-Bit Tabby Cat", AssetId = 10159617728, EffectType = "Native" },
+        { Name = "8-Bit Roblox Coin", AssetId = 10159622004, EffectType = "Native" },
+        { Name = "Fiery Horns of the Netherworld", AssetId = 215718515, EffectType = "OrangeFire" },
+        { Name = "Frozen Horns of the Frigid Planes", AssetId = 74891470, EffectType = "BlueFire" },
+        { Name = "Poisoned Horns of the Toxic Wasteland", AssetId = 1744060292, EffectType = "GreenFire" },
+        { Name = "Sparkle Time Fedora", AssetId = 1285307, EffectType = "Sparkles" },
+        { Name = "Valkyrie Helm", AssetId = 1365767, EffectType = "None" },
+        { Name = "Dominus Empyreus", AssetId = 21070012, EffectType = "None" },
+        { Name = "Dominus Infernus", AssetId = 31101391, EffectType = "InfernusFire" },
+        { Name = "Dominus Frigidus", AssetId = 48545806, EffectType = "FrigidusFrost" },
+        { Name = "Void Star", AssetId = 1125510, EffectType = "VoidSmoke" },
+        { Name = "Red Sparkle Time Fedora", AssetId = 72082328, EffectType = "RedSparkles" },
+        { Name = "Flaming Mohawk", AssetId = 191101707, EffectType = "OrangeFire" },
+    }
+
+    local Items = BUILTIN_ITEMS
+
+    --// <LARPLOGIC>
+    --// =================================================================
+    --// BODY PART (HEADLESS & KORBLOX), logika Kuro
+    --// =================================================================
+    local Body = { Headless = false, Right = false, Left = false }
+
+    local KORBLOX_RIGHT_ID = 139607718
+    local KORBLOX_LEFT_ID = 139607673
+    local KORBLOX_R6_RIGHT_MESH = "rbxassetid://101851696"
+    local KORBLOX_R6_LEFT_MESH = "rbxassetid://101851582"
+    local KORBLOX_R6_TEXTURE = "rbxassetid://101851254"
+    local templateCache = {} -- [assetId] = container R15 (hindari GetObjects berulang)
+
+    local function getKorbloxTemplate(assetId)
+        if templateCache[assetId] ~= nil then
+            return templateCache[assetId] or nil
+        end
+        templateCache[assetId] = false
+        local ok, objs = pcall(function()
+            return game:GetObjects("rbxassetid://" .. tostring(assetId))
+        end)
+        if ok and type(objs) == "table" then
+            for _, root in ipairs(objs) do
+                local found = root:FindFirstChild("R15ArtistIntent")
+                    or root:FindFirstChild("R15Fixed")
+                    or root:FindFirstChild("R15")
+                    or root
+                if found and not templateCache[assetId] then
+                    local okC, cloned = pcall(function() return found:Clone() end)
+                    if okC and cloned then
+                        templateCache[assetId] = cloned
+                    end
+                end
+                pcall(function() root:Destroy() end)
+            end
+        end
+        return templateCache[assetId] or nil
+    end
+
+    local function clearTagged(char, tagName)
+        if not char then return end
+        for _, child in ipairs(char:GetChildren()) do
+            if child.Name == tagName then
+                pcall(function() child:Destroy() end)
+            end
+        end
+    end
+
+    local function setPartHidden(part, hidden)
+        if not part or not part:IsA("BasePart") then return end
+        if hidden then
+            if part:GetAttribute("HamaOrigTrans") == nil then
+                part:SetAttribute("HamaOrigTrans", part.Transparency)
+            end
+            part.Transparency = 1
+            for _, child in ipairs(part:GetChildren()) do
+                if child:IsA("Decal") then
+                    if child:GetAttribute("HamaOrigTrans") == nil then
+                        child:SetAttribute("HamaOrigTrans", child.Transparency)
+                    end
+                    child.Transparency = 1
+                end
+            end
+        else
+            local orig = part:GetAttribute("HamaOrigTrans")
+            part.Transparency = (orig ~= nil) and orig or 0
+            part:SetAttribute("HamaOrigTrans", nil)
+            for _, child in ipairs(part:GetChildren()) do
+                if child:IsA("Decal") then
+                    local origD = child:GetAttribute("HamaOrigTrans")
+                    child.Transparency = (origD ~= nil) and origD or 0
+                    child:SetAttribute("HamaOrigTrans", nil)
+                end
+            end
+        end
+    end
+
+    local function weldVisualPart(targetPart, visualPart, parentContainer, offsetCFrame)
+        visualPart.CanCollide = false
+        visualPart.CanTouch = false
+        visualPart.CanQuery = false
+        visualPart.Massless = true
+        visualPart.Anchored = false
+        visualPart.CFrame = targetPart.CFrame * (offsetCFrame or CFrame.new())
+        visualPart.Parent = parentContainer
+        local weld = Instance.new("WeldConstraint")
+        weld.Part0 = targetPart
+        weld.Part1 = visualPart
+        weld.Parent = visualPart
+    end
+
+    local function applyHeadless(char, state)
+        if not char then return end
+        local head = char:FindFirstChild("Head")
+        if head then
+            setPartHidden(head, state)
+        end
+    end
+
+    local function applyKorblox(char, side, state)
+        if not char then return end
+        local tagName = (side == "Right") and "HamaVisualKorbloxRight" or "HamaVisualKorbloxLeft"
+        clearTagged(char, tagName)
+
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local isR15 = hum and (hum.RigType == Enum.HumanoidRigType.R15)
+        local r15Parts = (side == "Right")
+            and { "RightUpperLeg", "RightLowerLeg", "RightFoot" }
+            or { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" }
+        local r6PartName = (side == "Right") and "Right Leg" or "Left Leg"
+
+        if not state then
+            for _, pName in ipairs(r15Parts) do
+                setPartHidden(char:FindFirstChild(pName), false)
+            end
+            setPartHidden(char:FindFirstChild(r6PartName), false)
+            return
+        end
+
+        local folder = Instance.new("Folder")
+        folder.Name = tagName
+        folder.Parent = char
+
+        local assetId = (side == "Right") and KORBLOX_RIGHT_ID or KORBLOX_LEFT_ID
+
+        if isR15 then
+            for _, pName in ipairs(r15Parts) do
+                setPartHidden(char:FindFirstChild(pName), true)
+            end
+            local container = getKorbloxTemplate(assetId)
+            local attached = false
+            if container then
+                for _, pName in ipairs(r15Parts) do
+                    local origPart = char:FindFirstChild(pName)
+                    local srcPart = container:FindFirstChild(pName, true)
+                    if origPart and srcPart and srcPart:IsA("BasePart") then
+                        local clonePart = srcPart:Clone()
+                        clonePart.Name = "Korblox_" .. pName
+                        for _, child in ipairs(clonePart:GetChildren()) do
+                            if child:IsA("Motor6D") or child:IsA("Weld") or child:IsA("WeldConstraint")
+                                or child:IsA("Script") or child:IsA("LocalScript") then
+                                child:Destroy()
+                            end
+                        end
+                        weldVisualPart(origPart, clonePart, folder)
+                        attached = true
+                    end
+                end
+            end
+            -- cadangan kalau asset R15 gagal dimuat
+            if not attached then
+                local upperLeg = char:FindFirstChild(r15Parts[1])
+                if upperLeg then
+                    local fakeLeg = Instance.new("Part")
+                    fakeLeg.Name = "KorbloxFallbackLeg"
+                    fakeLeg.Size = Vector3.new(1, 2, 1)
+                    local mesh = Instance.new("SpecialMesh")
+                    mesh.MeshType = Enum.MeshType.FileMesh
+                    mesh.MeshId = (side == "Right") and KORBLOX_R6_RIGHT_MESH or KORBLOX_R6_LEFT_MESH
+                    mesh.TextureId = KORBLOX_R6_TEXTURE
+                    mesh.Parent = fakeLeg
+                    weldVisualPart(upperLeg, fakeLeg, folder, CFrame.new(0, -0.35, 0))
+                end
+            end
+        else
+            local origLeg = char:FindFirstChild(r6PartName)
+            if origLeg then
+                setPartHidden(origLeg, true)
+                local fakeLeg = Instance.new("Part")
+                fakeLeg.Name = "KorbloxR6Leg"
+                fakeLeg.Size = origLeg.Size
+                local mesh = Instance.new("SpecialMesh")
+                mesh.MeshType = Enum.MeshType.FileMesh
+                mesh.MeshId = (side == "Right") and KORBLOX_R6_RIGHT_MESH or KORBLOX_R6_LEFT_MESH
+                mesh.TextureId = KORBLOX_R6_TEXTURE
+                mesh.Parent = fakeLeg
+                weldVisualPart(origLeg, fakeLeg, folder)
+            end
+        end
+    end
+
+    local function setHeadless(state)
+        Body.Headless = state
+        applyHeadless(LocalPlayer.Character, state)
+    end
+
+    local function setKorblox(side, state)
+        Body[side] = state
+        applyKorblox(LocalPlayer.Character, side, state)
+    end
+
+    local function resetBody()
+        Body.Headless, Body.Right, Body.Left = false, false, false
+        local char = LocalPlayer.Character
+        applyHeadless(char, false)
+        applyKorblox(char, "Right", false)
+        applyKorblox(char, "Left", false)
+    end
+
+    --// =================================================================
+    --// ITEM VISUAL, logika Kuro
+    --// =================================================================
+    local ActiveItems = {}   -- [itemName] = entry
+    local ItemConfigs = {}   -- [itemName] = transform
+    local Selected = Items[1] and Items[1].Name or nil
+
+    local function defaultTransform()
+        return { Scale = 100, PosX = 0, PosY = 0, PosZ = 0, RotX = 0, RotY = 0, RotZ = 0, ShowEffects = true }
+    end
+
+    local function ensureConfig(itemName)
+        if not ItemConfigs[itemName] then
+            ItemConfigs[itemName] = defaultTransform()
+        end
+        return ItemConfigs[itemName]
+    end
+
+    local function ensureEffect(handle, effectType)
+        local hasNative = false
+        for _, desc in ipairs(handle:GetDescendants()) do
+            if desc:IsA("ParticleEmitter") or desc:IsA("Fire") or desc:IsA("Sparkles") or desc:IsA("Smoke") then
+                desc.Enabled = true
+                hasNative = true
+            end
+        end
+        if hasNative then return end
+
+        local function sparkles(name, color)
+            local sp = Instance.new("Sparkles")
+            sp.Name = name
+            sp.SparkleColor = color
+            sp.Parent = handle
+        end
+        local function fire(name, c1, c2, heat, size)
+            local f = Instance.new("Fire")
+            f.Name = name
+            f.Color, f.SecondaryColor, f.Heat, f.Size = c1, c2, heat, size
+            f.Parent = handle
+        end
+        local function smoke(name, color, opacity, rise, size)
+            local s = Instance.new("Smoke")
+            s.Name = name
+            s.Color, s.Opacity, s.RiseVelocity, s.Size = color, opacity, rise, size
+            s.Parent = handle
+        end
+
+        if effectType == "8BitCrown" then
+            local att = handle:FindFirstChildOfClass("Attachment") or Instance.new("Attachment", handle)
+            local pe = Instance.new("ParticleEmitter")
+            pe.Name = "HamaVisual8BitParticles"
+            pe.Texture = "rbxassetid://241685484"
+            pe.Rate = 15
+            pe.Lifetime = NumberRange.new(2.5, 2.5)
+            pe.Speed = NumberRange.new(1.5, 2.2)
+            pe.EmissionDirection = Enum.NormalId.Top
+            pe.Rotation = NumberRange.new(0, 0)
+            pe.RotSpeed = NumberRange.new(-10, 10)
+            pe.Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.35),
+                NumberSequenceKeypoint.new(0.5, 0.45),
+                NumberSequenceKeypoint.new(1, 0.2),
+            })
+            pe.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.15, 0),
+                NumberSequenceKeypoint.new(0.5, 0),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+            pe.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0.00, Color3.fromRGB(131, 253, 255)),
+                ColorSequenceKeypoint.new(0.16, Color3.fromRGB(0, 213, 255)),
+                ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 122, 34)),
+                ColorSequenceKeypoint.new(0.50, Color3.fromRGB(59, 153, 26)),
+                ColorSequenceKeypoint.new(0.66, Color3.fromRGB(255, 255, 0)),
+                ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 0)),
+                ColorSequenceKeypoint.new(1.00, Color3.fromRGB(198, 42, 11)),
+            })
+            pe.LightEmission = 0.8
+            pe.LockedToPart = true
+            pe.Parent = att
+        elseif effectType == "DiamondSparkles" then
+            sparkles("HamaVisualDiamondSparkles", Color3.fromRGB(200, 245, 255))
+        elseif effectType == "GreenSparkles" then
+            sparkles("HamaVisualGreenSparkles", Color3.fromRGB(60, 255, 90))
+        elseif effectType == "CyanSparkles" then
+            sparkles("HamaVisualCyanSparkles", Color3.fromRGB(140, 230, 255))
+        elseif effectType == "OrangeFire" then
+            fire("HamaVisualFire", Color3.fromRGB(255, 140, 0), Color3.fromRGB(255, 50, 0), 9, 5)
+        elseif effectType == "BlueFire" then
+            fire("HamaVisualBlueFire", Color3.fromRGB(0, 170, 255), Color3.fromRGB(180, 235, 255), 9, 5)
+        elseif effectType == "GreenFire" then
+            fire("HamaVisualGreenFire", Color3.fromRGB(65, 255, 65), Color3.fromRGB(0, 140, 0), 9, 5)
+        elseif effectType == "Sparkles" then
+            sparkles("HamaVisualSparkles", Color3.fromRGB(255, 230, 120))
+        elseif effectType == "InfernusFire" then
+            fire("HamaVisualInfernusFire", Color3.fromRGB(255, 65, 20), Color3.fromRGB(255, 200, 40), 12, 6)
+            sparkles("HamaVisualInfernusEmbers", Color3.fromRGB(255, 110, 30))
+        elseif effectType == "FrigidusFrost" then
+            sparkles("HamaVisualFrigidusSparkles", Color3.fromRGB(165, 235, 255))
+            smoke("HamaVisualFrigidusMist", Color3.fromRGB(190, 240, 255), 0.25, 1.5, 1.5)
+        elseif effectType == "VoidSmoke" then
+            smoke("HamaVisualVoidSmoke", Color3.fromRGB(35, 10, 60), 0.5, 2.5, 2)
+            sparkles("HamaVisualVoidSparkles", Color3.fromRGB(155, 75, 255))
+        elseif effectType == "RedSparkles" then
+            sparkles("HamaVisualRedSparkles", Color3.fromRGB(255, 55, 75))
+        end
+    end
+
+    local function applyEntryTransform(entry)
+        if not entry or not entry.Handle or not entry.Handle.Parent then return end
+        local cfg = entry.Config
+        local scaleMul = math.max(cfg.Scale / 100, 0.05)
+        local rot = CFrame.Angles(math.rad(cfg.RotX), math.rad(cfg.RotY), math.rad(cfg.RotZ))
+
+        if entry.Weld then
+            entry.Weld.C0 = entry.BaseC0 * CFrame.new(cfg.PosX / 10, cfg.PosY / 10, cfg.PosZ / 10) * rot
+        end
+
+        local mesh = entry.Handle:FindFirstChildOfClass("SpecialMesh")
+        if mesh and entry.BaseMeshScale then
+            mesh.Scale = entry.BaseMeshScale * scaleMul
+        elseif entry.BaseSize then
+            entry.Handle.Size = entry.BaseSize * scaleMul
+        end
+
+        for _, desc in ipairs(entry.Handle:GetDescendants()) do
+            if desc:IsA("ParticleEmitter") or desc:IsA("Fire") or desc:IsA("Sparkles") or desc:IsA("Smoke")
+                or desc:IsA("PointLight") or desc:IsA("Beam") or desc:IsA("Trail") then
+                desc.Enabled = cfg.ShowEffects
+            end
+        end
+    end
+
+    local function applyItemTransform(itemName)
+        local entry = ActiveItems[itemName]
+        if entry then
+            applyEntryTransform(entry)
+        end
+    end
+
+    local function attachItem(char, itemData, cfg, registry)
+        if not char then return false end
+        local head = char:FindFirstChild("Head")
+        if not head then return false end
+
+        if registry[itemData.Name] and registry[itemData.Name].Model then
+            pcall(function() registry[itemData.Name].Model:Destroy() end)
+            registry[itemData.Name] = nil
+        end
+
+        local loadedAsset = nil
+        local ok, objects = pcall(function()
+            return game:GetObjects("rbxassetid://" .. tostring(itemData.AssetId))
+        end)
+        if ok and objects and #objects > 0 then
+            loadedAsset = objects[1]
+        end
+
+        local containerModel = Instance.new("Model")
+        containerModel.Name = "HamaVisualLarp_" .. itemData.Name
+
+        local handle = nil
+        if loadedAsset then
+            if loadedAsset:IsA("Accessory") or loadedAsset:IsA("Hat") or loadedAsset:IsA("Tool") or loadedAsset:IsA("Model") then
+                handle = loadedAsset:FindFirstChild("Handle", true) or loadedAsset:FindFirstChildWhichIsA("BasePart", true)
+                if loadedAsset:IsA("Tool") and handle then
+                    handle.Parent = containerModel
+                else
+                    loadedAsset.Parent = containerModel
+                end
+            elseif loadedAsset:IsA("BasePart") then
+                handle = loadedAsset
+                loadedAsset.Parent = containerModel
+            end
+        end
+
+        if not handle then
+            handle = Instance.new("Part")
+            handle.Name = "Handle"
+            handle.Size = Vector3.new(1, 1, 1)
+            handle.Parent = containerModel
+            local sm = Instance.new("SpecialMesh")
+            sm.MeshType = Enum.MeshType.FileMesh
+            sm.MeshId = itemData.MeshId or ""
+            sm.TextureId = itemData.TextureId or ""
+            sm.Parent = handle
+        end
+
+        for _, desc in ipairs(containerModel:GetDescendants()) do
+            if desc:IsA("Script") or desc:IsA("LocalScript") or desc:IsA("TouchTransmitter") or desc:IsA("Sound") then
+                desc:Destroy()
+            elseif desc:IsA("BasePart") then
+                desc.CanCollide = false
+                desc.CanTouch = false
+                desc.CanQuery = false
+                desc.Massless = true
+                desc.Anchored = false
+            end
+        end
+
+        local targetPart = head
+        local baseC0 = CFrame.new(0, 0.6, 0)
+
+        if itemData.IsGear or (loadedAsset and loadedAsset:IsA("Tool")) then
+            local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+                or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or head
+            targetPart = hand
+            local grip = (loadedAsset and loadedAsset:IsA("Tool") and loadedAsset.Grip)
+                or CFrame.new(0, 0, -1.5) * CFrame.Angles(math.rad(-90), 0, 0)
+            baseC0 = CFrame.new(0, -1, 0) * CFrame.Angles(math.rad(-90), 0, 0) * grip:Inverse()
+        else
+            local itemAttachment = handle:FindFirstChildOfClass("Attachment")
+            if itemAttachment then
+                local charAttachment = char:FindFirstChild(itemAttachment.Name, true)
+                if charAttachment and charAttachment:IsA("Attachment") and charAttachment.Parent
+                    and charAttachment.Parent:IsA("BasePart") then
+                    targetPart = charAttachment.Parent
+                    baseC0 = charAttachment.CFrame * itemAttachment.CFrame:Inverse()
+                else
+                    baseC0 = CFrame.new(0, 0.5, 0) * itemAttachment.CFrame:Inverse()
+                end
+            elseif loadedAsset and (loadedAsset:IsA("Accessory") or loadedAsset:IsA("Hat")) then
+                local okAp, ap = pcall(function() return loadedAsset.AttachmentPoint end)
+                if okAp and typeof(ap) == "CFrame" then
+                    baseC0 = CFrame.new(0, 0.5, 0) * ap:Inverse()
+                end
+            end
+        end
+
+        if loadedAsset and loadedAsset:IsA("Tool") then
+            pcall(function() loadedAsset:Destroy() end)
+        end
+
+        ensureEffect(handle, itemData.EffectType or "Native")
+
+        local weld = Instance.new("Weld")
+        weld.Name = "HamaVisualLarpWeld"
+        weld.Part0 = targetPart
+        weld.Part1 = handle
+        weld.C0 = baseC0
+        weld.Parent = handle
+
+        containerModel.Parent = char
+
+        local mesh = handle:FindFirstChildOfClass("SpecialMesh")
+        local entry = {
+            Model = containerModel,
+            Handle = handle,
+            Weld = weld,
+            BaseC0 = baseC0,
+            BaseSize = handle.Size,
+            BaseMeshScale = mesh and mesh.Scale or nil,
+            Config = cfg,
+            ItemData = itemData,
+        }
+        registry[itemData.Name] = entry
+        applyEntryTransform(entry)
+        return true
+    end
+
+    local function attachItemLocal(itemData)
+        return attachItem(LocalPlayer.Character, itemData, ensureConfig(itemData.Name), ActiveItems)
+    end
+
+    local function removeItem(itemName)
+        local entry = ActiveItems[itemName]
+        if entry then
+            if entry.Model then
+                pcall(function() entry.Model:Destroy() end)
+            end
+            ActiveItems[itemName] = nil
+        end
+    end
+
+    -- pasang ulang semua setelah respawn
+    track(LocalPlayer.CharacterAdded:Connect(function(newChar)
+        task.wait(0.6)
+        if Body.Headless then applyHeadless(newChar, true) end
+        if Body.Right then applyKorblox(newChar, "Right", true) end
+        if Body.Left then applyKorblox(newChar, "Left", true) end
+
+        newChar:WaitForChild("Head", 10)
+        task.wait(0.3)
+        local restore = {}
+        for _, entry in pairs(ActiveItems) do
+            if entry.ItemData then
+                table.insert(restore, entry.ItemData)
+            end
+        end
+        for _, itemData in ipairs(restore) do
+            attachItemLocal(itemData)
+        end
+    end))
+    --// </LARPLOGIC>
+
+    --// data item dari repo Kuro (hanya dijalankan sebagai tabel kosong tanpa akses apa pun)
+    local function validItems(t)
+        if type(t) ~= "table" or #t == 0 then return false end
+        for _, it in ipairs(t) do
+            if type(it) ~= "table" or type(it.Name) ~= "string" or not tonumber(it.AssetId) then
+                return false
+            end
+        end
+        return true
+    end
+
+    local function runDataFile(body)
+        local fn = loadstring(body)
+        if type(fn) ~= "function" then return nil end
+        if type(setfenv) == "function" then
+            pcall(setfenv, fn, {})
+        end
+        local ok, res = pcall(fn)
+        if ok and validItems(res) then
+            return res
+        end
+        return nil
+    end
+
+    --// =================================================================
+    --// HALAMAN
+    --// =================================================================
+    for _, c in ipairs(page:GetChildren()) do
+        if c:IsA("GuiObject") then
+            c:Destroy()
+        end
+    end
+
+    local o = seq()
+    local _, subtitle = pageHeader(page, o(), "Larping", "Client Only")
+
+    --// ----- body part -----
+    sectionTitle(page, o(), "Body part")
+    local bodyGroup = newGroup(page, o())
+    local togRight = rowToggle(bodyGroup, "Korblox kaki kanan", "Korblox Deathspeaker", false, function(on)
+        setKorblox("Right", on)
+    end)
+    local togLeft = rowToggle(bodyGroup, "Korblox kaki kiri", "Korblox Deathspeaker", false, function(on)
+        setKorblox("Left", on)
+    end)
+    local togHead = rowToggle(bodyGroup, "Headless", "Headless Horseman", false, function(on)
+        setHeadless(on)
+    end)
+    rowButton(bodyGroup, "Reset body part", function()
+        togRight.set(false, true)
+        togLeft.set(false, true)
+        togHead.set(false, true)
+        resetBody()
+        notify("Larping", "Body part di-reset", C.Blue)
+    end, "red")
+
+    --// ----- daftar item -----
+    sectionTitle(page, o(), "Item")
+    local ITEMS_ORDER = o()
+    local itemsGroup
+    local itemToggles = {}
+
+    local releaseGroup = newGroup(page, o())
+    rowButton(releaseGroup, "Lepas semua item aktif", function()
+        for name, tog in pairs(itemToggles) do
+            if ActiveItems[name] then
+                removeItem(name)
+            end
+            tog.set(false, true)
+        end
+        notify("Larping", "Semua item dilepas", C.Blue)
+    end, "red")
+
+    --// ----- atur item -----
+    sectionTitle(page, o(), "Atur item")
+    local chipScroll = create("ScrollingFrame", {
+        LayoutOrder = o(),
+        Size = UDim2.new(1, 0, 0, 38),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 0,
+        ScrollingDirection = Enum.ScrollingDirection.X,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.X,
+        Parent = page,
+    })
+    create("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        Padding = UDim.new(0, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Parent = chipScroll,
+    })
+
+    local adjGroup = newGroup(page, o())
+    local selInfo = rowInfo(adjGroup, "Item dipilih", Selected or "-")
+    local effectToggle, scaleS, pxS, pyS, pzS, rxS, ryS, rzS
+
+    local function syncSliders()
+        if not Selected then return end
+        local cfg = ensureConfig(Selected)
+        selInfo.Text = Selected
+        effectToggle.set(cfg.ShowEffects, true)
+        scaleS.set(cfg.Scale, true)
+        pxS.set(cfg.PosX, true)
+        pyS.set(cfg.PosY, true)
+        pzS.set(cfg.PosZ, true)
+        rxS.set(cfg.RotX, true)
+        ryS.set(cfg.RotY, true)
+        rzS.set(cfg.RotZ, true)
+    end
+
+    local function adjust(field)
+        return function(v)
+            if not Selected then return end
+            ensureConfig(Selected)[field] = v
+            applyItemTransform(Selected)
+        end
+    end
+
+    effectToggle = rowToggle(adjGroup, "Efek item", nil, true, function(on)
+        if not Selected then return end
+        ensureConfig(Selected).ShowEffects = on
+        applyItemTransform(Selected)
+    end)
+    scaleS = rowSlider(adjGroup, "Ukuran", 20, 300, 100, adjust("Scale"), function(v) return v .. "%" end)
+    pxS = rowSlider(adjGroup, "Posisi X", -50, 50, 0, adjust("PosX"))
+    pyS = rowSlider(adjGroup, "Posisi Y", -50, 50, 0, adjust("PosY"))
+    pzS = rowSlider(adjGroup, "Posisi Z", -50, 50, 0, adjust("PosZ"))
+    rxS = rowSlider(adjGroup, "Rotasi X", -180, 180, 0, adjust("RotX"), function(v) return v .. "°" end)
+    ryS = rowSlider(adjGroup, "Rotasi Y", -180, 180, 0, adjust("RotY"), function(v) return v .. "°" end)
+    rzS = rowSlider(adjGroup, "Rotasi Z", -180, 180, 0, adjust("RotZ"), function(v) return v .. "°" end)
+    rowButton(adjGroup, "Terapkan posisi ke semua item", function()
+        if not Selected then return end
+        local src = ensureConfig(Selected)
+        local count = 0
+        for _, item in ipairs(Items) do
+            if item.Name ~= Selected then
+                local cfg = ensureConfig(item.Name)
+                cfg.ShowEffects = src.ShowEffects
+                cfg.Scale = src.Scale
+                cfg.PosX, cfg.PosY, cfg.PosZ = src.PosX, src.PosY, src.PosZ
+                cfg.RotX, cfg.RotY, cfg.RotZ = src.RotX, src.RotY, src.RotZ
+                if ActiveItems[item.Name] then
+                    ActiveItems[item.Name].Config = cfg
+                    applyItemTransform(item.Name)
+                end
+                count = count + 1
+            end
+        end
+        notify("Larping", "Pengaturan diterapkan ke " .. count .. " item (kecuali body part)", C.Green)
+    end)
+    rowButton(adjGroup, "Reset posisi item", function()
+        if not Selected then return end
+        ItemConfigs[Selected] = defaultTransform()
+        if ActiveItems[Selected] then
+            ActiveItems[Selected].Config = ItemConfigs[Selected]
+            applyItemTransform(Selected)
+        end
+        syncSliders()
+        notify("Larping", Selected .. " di-reset", C.Blue)
+    end)
+    rowButton(adjGroup, "Reset semua item (kecuali body part)", function()
+        for _, item in ipairs(Items) do
+            ItemConfigs[item.Name] = defaultTransform()
+            if ActiveItems[item.Name] then
+                ActiveItems[item.Name].Config = ItemConfigs[item.Name]
+                applyItemTransform(item.Name)
+            end
+        end
+        syncSliders()
+        notify("Larping", "Semua item non-body-part di-reset", C.Blue)
+    end, "red")
+
+    sectionFooter(page, o(), "Item dan body part hanya terlihat di layarmu. Pilih item di baris di atas Atur item, lalu geser slider. Item aktif dipasang ulang otomatis setelah respawn.")
+
+    --// ----- bangun daftar item + chip pilihan -----
+    local chips = {}
+    local function paintChips()
+        for name, b in pairs(chips) do
+            local on = (name == Selected)
+            tween(b, { BackgroundColor3 = on and C.Blue or C.Cell2 }, 0.15)
+            b.TextColor3 = on and C.White or C.Text
+        end
+    end
+
+    local function renderItems()
+        if itemsGroup then
+            itemsGroup:Destroy()
+        end
+        itemsGroup = newGroup(page, ITEMS_ORDER)
+        itemToggles = {}
+
+        for _, c in ipairs(chipScroll:GetChildren()) do
+            if c:IsA("GuiObject") then c:Destroy() end
+        end
+        chips = {}
+
+        for i, item in ipairs(Items) do
+            ensureConfig(item.Name)
+            local tog
+            tog = rowToggle(itemsGroup, item.Name, nil, ActiveItems[item.Name] ~= nil, function(on)
+                if on then
+                    if attachItemLocal(item) then
+                        Selected = item.Name
+                        paintChips()
+                        syncSliders()
+                    else
+                        tog.set(false, true)
+                        notify("Larping", "Gagal memasang " .. item.Name, C.Red)
+                    end
+                else
+                    removeItem(item.Name)
+                end
+            end)
+            itemToggles[item.Name] = tog
+
+            local b = create("TextButton", {
+                LayoutOrder = i,
+                Size = UDim2.fromOffset(math.min(#item.Name * 7 + 28, 260), 32),
+                BackgroundColor3 = C.Cell2,
+                AutoButtonColor = false,
+                Text = item.Name,
+                TextColor3 = C.Text,
+                TextSize = 12,
+                Font = F.Semi,
+                TextTruncate = Enum.TextTruncate.AtEnd,
+                Parent = chipScroll,
+            })
+            corner(b, 16)
+            chips[item.Name] = b
+            b.MouseButton1Click:Connect(function()
+                Selected = item.Name
+                paintChips()
+                syncSliders()
+            end)
+        end
+        paintChips()
+        syncSliders()
+    end
+    renderItems()
+    subtitle.Text = "Item dan body part dari Kuro  -  data bawaan"
+
+    --// coba muat daftar terbaru dari repo Kuro
+    task.spawn(function()
+        local urls = (CFG.DATA_URL ~= "") and { CFG.DATA_URL } or DATA_GUESSES
+        for _, url in ipairs(urls) do
+            local body = httpGetText(url)
+            if body and #body > 20 then
+                local res = runDataFile(body)
+                if res then
+                    Items = res
+                    local found = false
+                    for _, it in ipairs(Items) do
+                        if it.Name == Selected then found = true end
+                    end
+                    if not found then Selected = Items[1].Name end
+                    renderItems()
+                    subtitle.Text = "Item larping"
+                    return
+                end
+            end
+        end
+    end)
+
+    ScreenGui.Destroying:Connect(function()
+        pcall(function()
+            for name in pairs(ActiveItems) do
+                removeItem(name)
+            end
+            resetBody()
+        end)
+    end)
+end)()
+
+ --// =====================================================================
+--// HAMA ADD-ON: TAB HOME + PRESET ANIMASI FLY
+--//
+--// PASANG:
+--// 1. Tempel seluruh isi file ini TEPAT SEBELUM baris
+--//        --// HAMA ADD-ON: UI NATAL  (pengganti "UI HORIZONTAL - DARK NEUMORPHISM")
+--//    (setelah blok "MINIMIZE (pop + fade) + DRAG UI").
+--// 2. Di bagian "LOADING SCREEN", ganti
+--//        selectTab("Copy")
+--//    jadi
+--//        selectTab("Home")
+--//    supaya script langsung buka di tab Home.
+--//
+--// ISI ID ANIMASI FLY: edit tabel FLY_PRESETS di BAGIAN 1 di bawah.
+--//  - idle = animasi diam di udara, move = animasi saat terbang.
+--//  - Isi angka saja ("123456789") atau "rbxassetid://123456789".
+--//  - Isi satu ID saja = dipakai untuk idle dan move.
+--//  - Dua-duanya kosong = pakai animasi default.
+--// Hanya animasi R15 yang cocok untuk karakter R15.
+--// =====================================================================
+
+--// ====================== BAGIAN 1: PRESET ANIMASI FLY ================
+;(function()
+    local page = pages.Fly
+    if not page then return end
+
+    local DEFAULT_IDLE, DEFAULT_MOVE = CONFIG.IDLE_ANIM_ID, CONFIG.MOVE_ANIM_ID
+
+    --// >>> ISI ID DI SINI <<<
+    local FLY_PRESETS = {
+        { name = "Default",     idle = DEFAULT_IDLE, move = DEFAULT_MOVE }, -- jangan diubah
+        { name = "Superman",    idle = "98042861255906", move = "124779648626636" },
+        { name = "Hover",       idle = "84644083550358", move = "90115681013052" },
+        { name = "Jetpack",     idle = "116481385517252", move = "99380432154849" },
+        { name = "Aura",  idle = "108805827650788", move = "88563632592902" },
+        { name = "Angel", idle = "128848683134913", move = "138046791695667" },
+        { name = "Viltrumite",    idle = "102094011327262", move = "120213517168716" },
+        { name = "FLIW", idle = "121210361161914", move = "120213517168716" },
+    }
+
+    local function normalize(id)
+        id = string.gsub(tostring(id or ""), "%s", "")
+        if id == "" then return nil end
+        if string.match(id, "^%d+$") then
+            return "rbxassetid://" .. id
+        end
+        if string.find(id, "rbxasset", 1, true) or string.find(id, "http", 1, true) then
+            return id
+        end
+        local digits = string.match(id, "%d+")
+        return digits and ("rbxassetid://" .. digits) or nil
+    end
+
+    -- return idle, move (atau nil kalau belum diisi)
+    local function resolve(p)
+        local i, m = normalize(p.idle), normalize(p.move)
+        if not i and not m then return nil end
+        return i or m, m or i
+    end
+
+    local function shortId(id)
+        return string.match(tostring(id), "%d+") or "?"
+    end
+
+    local function findPreset(name)
+        for _, p in ipairs(FLY_PRESETS) do
+            if p.name == name then return p end
+        end
+        return nil
+    end
+
+    -- Fly.start() membaca CONFIG saat mulai, jadi cukup ganti nilai CONFIG
+    local function apply(p)
+        local idle, move = resolve(p)
+        if idle then
+            CONFIG.IDLE_ANIM_ID, CONFIG.MOVE_ANIM_ID = idle, move
+        else
+            CONFIG.IDLE_ANIM_ID, CONFIG.MOVE_ANIM_ID = DEFAULT_IDLE, DEFAULT_MOVE
+        end
+        return idle ~= nil
+    end
+
+    local function restartFly()
+        if Fly.isFlying and Fly.isFlying() then
+            task.spawn(function()
+                Fly.stop()
+                task.wait(0.2)
+                Fly.start()
+                if UIRef.flyToggle then
+                    UIRef.flyToggle.set(Fly.isFlying(), true)
+                end
+            end)
+        end
+    end
+
+    -- pulihkan pilihan terakhir
+    local current = "Default"
+    do
+        local savedName = Settings.data.flyPreset
+        local p = type(savedName) == "string" and findPreset(savedName)
+        if p then
+            current = p.name
+            apply(p)
+        end
+    end
+
+    -- footer lama dipindah ke paling bawah
+    for _, c in ipairs(page:GetChildren()) do
+        if c:IsA("Frame") and c.LayoutOrder == 5 then
+            c.LayoutOrder = 99
+        end
+    end
+
+    -- Dropdown animasi fly (tanpa menampilkan ID di UI, grid 2 kolom 4x2)
+    sectionTitle(page, 6, "Animasi terbang")
+    local ddGroup = newGroup(page, 7)
+    local isOpen = false
+
+    local headerRow = newRow(ddGroup, 46)
+    headerRow.LayoutOrder = 1
+    local headerBtn = create("TextButton", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundColor3 = C.Press,
+        BackgroundTransparency = 1,
+        AutoButtonColor = false,
+        Text = "",
+        Parent = headerRow,
+    })
+    label({
+        Position = UDim2.new(0, 14, 0, 0),
+        Size = UDim2.new(0.48, 0, 1, 0),
+        Text = "Preset Animasi",
+        TextSize = 14,
+        Font = F.Medium,
+        Parent = headerBtn,
+    })
+    local selectedLbl = label({
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -34, 0, 0),
+        Size = UDim2.new(0.48, 0, 1, 0),
+        Text = current,
+        TextSize = 13,
+        TextColor3 = C.Blue,
+        Font = F.Semi,
+        TextXAlignment = Enum.TextXAlignment.Right,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Parent = headerBtn,
+    })
+    local arrowLbl = label({
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -14, 0.5, 0),
+        Size = UDim2.fromOffset(16, 16),
+        Text = "v",
+        TextSize = 12,
+        TextColor3 = C.Muted,
+        Font = F.Bold,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        Parent = headerBtn,
+    })
+
+    local listHolder = create("Frame", {
+        Size = UDim2.new(1, 0, 0, 0),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        Visible = false,
+        LayoutOrder = 2,
+        Parent = ddGroup,
+    })
+    local gridWrap = create("Frame", {
+        Position = UDim2.new(0, 12, 0, 6),
+        Size = UDim2.new(1, -24, 1, -14),
+        BackgroundTransparency = 1,
+        Parent = listHolder,
+    })
+    local GRID_COLS = 2
+    local CELL_H = 34
+    local GAP = 6
+    local GRID_ROWS = math.ceil(#FLY_PRESETS / GRID_COLS)
+    local OPEN_H = GRID_ROWS * CELL_H + math.max(0, GRID_ROWS - 1) * GAP + 16
+
+    create("UIGridLayout", {
+        CellSize = UDim2.new(0.5, -GAP / 2, 0, CELL_H),
+        CellPadding = UDim2.fromOffset(GAP, GAP),
+        FillDirection = Enum.FillDirection.Horizontal,
+        FillDirectionMaxCells = GRID_COLS,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Parent = gridWrap,
+    })
+
+    local optRows = {}
+
+    local function paintDropdown()
+        selectedLbl.Text = current
+        for name, r in pairs(optRows) do
+            local on = (name == current)
+            r.btn.BackgroundColor3 = on and C.Blue or C.Cell2
+            r.btn.BackgroundTransparency = on and 0.14 or 0.25
+            r.stroke.Color = on and C.Blue or C.Sep
+            r.stroke.Transparency = on and 0.15 or 0.8
+            r.title.TextColor3 = on and C.White or C.Text
+            r.dot.Visible = on
+        end
+    end
+
+    local function setOpen(state)
+        isOpen = state
+        arrowLbl.Text = isOpen and "^" or "v"
+        if isOpen then
+            listHolder.Visible = true
+            tween(listHolder, { Size = UDim2.new(1, 0, 0, OPEN_H) }, 0.2)
+        else
+            tween(listHolder, { Size = UDim2.new(1, 0, 0, 0) }, 0.16)
+            task.delay(0.17, function()
+                if not isOpen then
+                    listHolder.Visible = false
+                end
+            end)
+        end
+    end
+
+    for idx, p in ipairs(FLY_PRESETS) do
+        local optBtn = create("TextButton", {
+            BackgroundColor3 = C.Cell2,
+            BackgroundTransparency = 0.25,
+            AutoButtonColor = false,
+            LayoutOrder = idx,
+            Text = "",
+            Parent = gridWrap,
+        })
+        corner(optBtn, 9)
+        local stroke = create("UIStroke", {
+            Color = C.Sep,
+            Thickness = 1,
+            Transparency = 0.8,
+            Parent = optBtn,
+        })
+        local dot = create("Frame", {
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 10, 0.5, 0),
+            Size = UDim2.fromOffset(6, 6),
+            BackgroundColor3 = C.White,
+            BorderSizePixel = 0,
+            Visible = false,
+            Parent = optBtn,
+        })
+        corner(dot, 3)
+        local t = label({
+            Position = UDim2.new(0, 22, 0, 0),
+            Size = UDim2.new(1, -28, 1, 0),
+            Text = p.name,
+            TextSize = 12,
+            Font = F.Semi,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = optBtn,
+        })
+        optRows[p.name] = { btn = optBtn, stroke = stroke, title = t, dot = dot }
+
+        optBtn.MouseEnter:Connect(function()
+            if p.name ~= current then
+                tween(optBtn, { BackgroundTransparency = 0.05 }, 0.1)
+            end
+        end)
+        optBtn.MouseLeave:Connect(function()
+            if p.name ~= current then
+                tween(optBtn, { BackgroundTransparency = 0.25 }, 0.15)
+            end
+        end)
+        optBtn.MouseButton1Click:Connect(function()
+            current = p.name
+            apply(p)
+            Settings.set("flyPreset", p.name)
+            paintDropdown()
+            setOpen(false)
+            notify("Fly", "Animasi " .. p.name .. " dipilih", C.Green)
+            restartFly()
+        end)
+    end
+    headerBtn.MouseButton1Click:Connect(function()
+        setOpen(not isOpen)
+    end)
+    paintDropdown()
+
+    -- NoClip
+    sectionTitle(page, 8, "NoClip")
+    local noclipGroup = newGroup(page, 9)
+    local noclipOn = false
+    local noclipConn = nil
+    local savedCollide = setmetatable({}, { __mode = "k" })
+
+    local function restoreCollide()
+        for part, oldVal in pairs(savedCollide) do
+            if part and part.Parent and part:IsA("BasePart") then
+                pcall(function() part.CanCollide = oldVal end)
+            end
+            savedCollide[part] = nil
+        end
+    end
+
+    local function setNoClip(state)
+        noclipOn = state and true or false
+        if noclipConn then
+            noclipConn:Disconnect()
+            noclipConn = nil
+        end
+        if noclipOn then
+            noclipConn = RunService.Stepped:Connect(function()
+                local char = LocalPlayer.Character
+                if not char then return end
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        if savedCollide[part] == nil then
+                            savedCollide[part] = part.CanCollide
+                        end
+                        part.CanCollide = false
+                    end
+                end
+            end)
+        else
+            restoreCollide()
+        end
+    end
+
+    rowToggle(noclipGroup, "NoClip", "Tembus tembok & objek saat berjalan atau terbang", false, function(on)
+        setNoClip(on)
+    end)
+
+    -- Tombol shortcut F untuk Mobile
+    sectionTitle(page, 10, "Shortcut Mobile (Tombol F)")
+    local mobGroup = newGroup(page, 11)
+    local mobOptEnabled = (Settings.data.flyBtnMobile ~= nil) and Settings.data.flyBtnMobile or UserInputService.TouchEnabled
+    local mobBtnSize = tonumber(Settings.data.flyBtnSize) or 52
+
+    local FlyShortBtn = create("TextButton", {
+        Name = "FlyMobileBtn",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.86, 0, 0.58, 0),
+        Size = UDim2.fromOffset(mobBtnSize, mobBtnSize),
+        BackgroundColor3 = C.Cell,
+        BackgroundTransparency = 0.12,
+        AutoButtonColor = false,
+        Active = true,
+        Text = "F",
+        TextColor3 = C.Text,
+        TextSize = math.max(14, math.floor(mobBtnSize * 0.42)),
+        Font = F.Bold,
+        Visible = mobOptEnabled,
+        ZIndex = 40,
+        Parent = ScreenGui,
+    })
+    corner(FlyShortBtn, mobBtnSize / 2)
+    local flyShortStroke = create("UIStroke", {
+        Color = C.Blue,
+        Thickness = 2,
+        Transparency = 0.35,
+        Parent = FlyShortBtn,
+    })
+    local flyShortScale = create("UIScale", { Scale = 1, Parent = FlyShortBtn })
+
+    local FLY_ON_BG  = Color3.fromRGB(255, 255, 255)
+    local FLY_ON_TXT = Color3.fromRGB(0, 0, 0)
+    local FLY_OFF_BG  = Color3.fromRGB(0, 0, 0)
+    local FLY_OFF_TXT = Color3.fromRGB(255, 255, 255)
+
+    local function paintFlyShortBtn()
+        local flying = (Fly.isFlying and Fly.isFlying()) or false
+        if flying then
+            FlyShortBtn.BackgroundColor3 = FLY_ON_BG
+            FlyShortBtn.TextColor3 = FLY_ON_TXT
+            flyShortStroke.Color = FLY_OFF_BG
+            flyShortStroke.Transparency = 0.35
+        else
+            FlyShortBtn.BackgroundColor3 = FLY_OFF_BG
+            FlyShortBtn.TextColor3 = FLY_OFF_TXT
+            flyShortStroke.Color = FLY_ON_BG
+            flyShortStroke.Transparency = 0.45
+        end
+    end
+
+    local function resizeFlyShortBtn(sz)
+        mobBtnSize = math.clamp(math.floor(sz + 0.5), 36, 96)
+        FlyShortBtn.Size = UDim2.fromOffset(mobBtnSize, mobBtnSize)
+        FlyShortBtn.TextSize = math.max(14, math.floor(mobBtnSize * 0.42))
+        local c = FlyShortBtn:FindFirstChildOfClass("UICorner")
+        if c then c.CornerRadius = UDim.new(0, mobBtnSize / 2) end
+        Settings.set("flyBtnSize", mobBtnSize)
+    end
+
+    makeDraggable(FlyShortBtn, FlyShortBtn, function()
+        tween(flyShortScale, { Scale = 0.88 }, 0.08)
+        task.delay(0.08, function() tween(flyShortScale, { Scale = 1 }, 0.2, Enum.EasingStyle.Back) end)
+        if Fly.isFlying and Fly.isFlying() then
+            Fly.stop()
+        else
+            Fly.start()
+        end
+        if UIRef.flyToggle then
+            UIRef.flyToggle.set(Fly.isFlying(), true)
+        end
+        paintFlyShortBtn()
+    end)
+
+    paintFlyShortBtn()
+    Theme.hook(function()
+        paintFlyShortBtn()
+    end)
+    track(RunService.Heartbeat:Connect(function()
+        if not FlyShortBtn.Visible then return end
+        local flying = (Fly.isFlying and Fly.isFlying()) or false
+        local isOnBg = (FlyShortBtn.BackgroundColor3 == FLY_ON_BG)
+        if flying ~= isOnBg then
+            paintFlyShortBtn()
+        end
+    end))
+
+    rowToggle(mobGroup, "Tombol F di layar", "Tampilkan tombol shortcut F (bisa digeser)", mobOptEnabled, function(on)
+        mobOptEnabled = on
+        FlyShortBtn.Visible = on
+        Settings.set("flyBtnMobile", on)
+        paintFlyShortBtn()
+    end)
+    rowSlider(mobGroup, "Ukuran tombol F", 36, 96, mobBtnSize, function(val)
+        resizeFlyShortBtn(val)
+    end)
+
+    sectionFooter(page, 12, "Tekan F (PC) atau tombol F di layar (Mobile) untuk fly.")
+
+    track(ScreenGui.Destroying:Connect(function()
+        setNoClip(false)
+    end))
+end)()
+
+--// ====================== BAGIAN 2: TAB HOME ==========================
+;(function()
+    local TAB = "Home"
+
+    --// >>> EDIT DAFTAR UPDATE DI SINI (entri paling atas = terbaru) <<<
+    local CHANGELOG = {
+        {
+            title = "v" .. VERSION .. "  -  Terbaru",
+            date = "19 Des 2026",
+            lines = {
+                "Tab Sidebar Kiri: deretan tab dipindah vertikal ke kiri agar rapi & mudah di-scroll.",
+                "NameTag Pengguna, klik badge untuk teleport.",
+                "Tab Fly: dropdown preset animasi & no clip",
+                "Mode Tahun Baru",
+                "Tab Freecam: gerakan lebih smooth & scroll mouse untuk zoom in/out FOV (Ctrl+scroll untuk speed).",
+                "Tab Home: deteksi region server",
+                "Tab Larping: tombol terapkan/reset posisi untuk semua item non-body-part.",
+                "Keybind UI: tombol default K untuk buka/minimize UI utama (bisa di-custom di tab Theme).",
+            },
+        },
+        {
+            title = "Fitur sebelumnya",
+            date = "",
+            lines = {
+                "Tab Dunia: musim, cuaca, sky dan shader, preset sendiri.",
+                "Tab Larping dan daftar teman se-map di Utility.",
+                "Tab Bring (8 mode), Animasi Kuro, WB, dan Freecam.",
+            },
+        },
+    }
+
+    --// ---------- tab di sidebar (paling depan, sebelum Dunia) ----------
+    table.insert(TAB_ORDER, 1, TAB)
+    local tab = create("TextButton", {
+        Name = TAB, ZIndex = 2, BackgroundColor3 = C.Text, BackgroundTransparency = 1,
+        AutoButtonColor = false, Text = "", Parent = TabList,
+    })
+    corner(tab, 10)
+    tabs[TAB], pages[TAB] = tab, newPage(TAB)
+    tabLabels[TAB] = label({
+        Position = UDim2.new(0, 10, 0, 0), Size = UDim2.new(1, -14, 1, 0),
+        Text = "Home", Font = F.Semi, Parent = tab,
+    })
+    tab.MouseEnter:Connect(function()
+        if currentTab ~= TAB then
+            tween(tab, { BackgroundTransparency = 0.93 }, 0.12)
+        end
+    end)
+    tab.MouseLeave:Connect(function()
+        if currentTab ~= TAB then
+            tween(tab, { BackgroundTransparency = 1 }, 0.12)
+        end
+    end)
+    tab.MouseButton1Click:Connect(function()
+        selectTab(TAB)
+    end)
+    for i, name in ipairs(TAB_ORDER) do
+        local t = tabs[name]
+        if t then
+            t.Position = UDim2.new(0, 0, 0, (i - 1) * 31)
+            t.Size = UDim2.new(1, 0, 0, 29)
+        end
+    end
+    TabList.Size = UDim2.new(1, 0, 0, #TAB_ORDER * 31)
+    if TabList.Parent and TabList.Parent:IsA("ScrollingFrame") then
+        TabList.Parent.CanvasSize = UDim2.new(0, 0, 0, #TAB_ORDER * 31)
+    end
+
+    --// ---------- halaman ----------
+    local page = pages[TAB]
+    local o = seq()
+    pageHeader(page, o(), "Home", "Ringkasan HAMA Universal v" .. VERSION)
+
+    --// kartu Welcome
+    local pg = newGroup(page, o())
+    local prow = newRow(pg, 84)
+    local ring = create("Frame", {
+        Position = UDim2.new(0, 14, 0, 14), Size = UDim2.fromOffset(56, 56),
+        BackgroundColor3 = C.White, BorderSizePixel = 0, Parent = prow,
+    })
+    corner(ring, 28)
+    create("UIGradient", { Color = ColorSequence.new(C.Blue, C.Purple), Rotation = 45, Parent = ring })
+    local avatar = create("ImageLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(1, -4, 1, -4), BackgroundColor3 = C.Cell2,
+        Image = thumbUrl(LocalPlayer.UserId), Parent = ring,
+    })
+    corner(avatar, 26)
+    label({
+        Position = UDim2.new(0, 84, 0, 12), Size = UDim2.new(1, -98, 0, 16),
+        Text = "Welcome,", TextSize = 12, TextColor3 = C.Muted, Parent = prow,
+    })
+    label({
+        Position = UDim2.new(0, 84, 0, 28), Size = UDim2.new(1, -98, 0, 26),
+        Text = LocalPlayer.Name, TextSize = 20, Font = F.Bold,
+        TextTruncate = Enum.TextTruncate.AtEnd, Parent = prow,
+    })
+    label({
+        Position = UDim2.new(0, 84, 0, 56), Size = UDim2.new(1, -98, 0, 16),
+        Text = (LocalPlayer.DisplayName ~= LocalPlayer.Name)
+            and ("Display name: " .. LocalPlayer.DisplayName)
+            or "Selamat datang di HAMA Universal",
+        TextSize = 12, TextColor3 = C.Muted, TextTruncate = Enum.TextTruncate.AtEnd, Parent = prow,
+    })
+
+    --// server overview
+    sectionTitle(page, o(), "Server overview")
+    local sg = newGroup(page, o())
+    local regionValue = rowInfo(sg, "Region", "Mendeteksi...")
+    local playerValue = rowInfo(sg, "Player", "-")
+    local maxValue = rowInfo(sg, "Max Player", tostring(Players.MaxPlayers))
+
+    local function refreshPlayers()
+        playerValue.Text = tostring(#Players:GetPlayers())
+        maxValue.Text = tostring(Players.MaxPlayers)
+    end
+    refreshPlayers()
+    track(Players.PlayerAdded:Connect(refreshPlayers))
+    track(Players.PlayerRemoving:Connect(function()
+        task.defer(refreshPlayers)
+    end))
+
+    --// region: minta alamat server ke Roblox, lalu cari lokasinya dari IP
+    local regionCache, regionToken, regionBusy = nil, 0, false
+
+    local function setRegion(text, color)
+        regionValue.Text = text
+        regionValue.TextColor3 = color or C.Muted
+    end
+
+    local function getServerIP()
+        local req = (typeof(request) == "function" and request)
+            or (typeof(http_request) == "function" and http_request)
+            or (typeof(syn) == "table" and syn.request)
+            or (typeof(fluxus) == "table" and fluxus.request)
+        if not req then
+            return nil, "executor tanpa fungsi request"
+        end
+        local ok, res = pcall(req, {
+            Url = "https://gamejoin.roblox.com/v1/join-game-instance",
+            Method = "POST",
+            Headers = {
+                ["Content-Type"] = "application/json",
+                ["User-Agent"] = "Roblox/WinInet",
+                ["Referer"] = "https://www.roblox.com/games/" .. tostring(game.PlaceId),
+            },
+            Body = HttpService:JSONEncode({
+                placeId = game.PlaceId,
+                isTeleport = false,
+                gameId = game.JobId,
+                gameJoinAttemptId = HttpService:GenerateGUID(false),
+            }),
+        })
+        if not ok or type(res) ~= "table" then
+            return nil, "request gagal"
+        end
+        local text = res.Body or res.body
+        if type(text) ~= "string" or text == "" then
+            return nil, "respons kosong"
+        end
+        local okJ, data = pcall(function()
+            return HttpService:JSONDecode(text)
+        end)
+        if not okJ or type(data) ~= "table" then
+            return nil, "respons tidak terbaca"
+        end
+        local js = data.joinScript
+        if type(js) ~= "table" then
+            return nil, "server tidak memberi alamat"
+        end
+        local ep = js.UdmuxEndpoints
+        local ip = (type(ep) == "table" and type(ep[1]) == "table" and ep[1].Address) or js.MachineAddress
+        if type(ip) ~= "string" or ip == "" then
+            return nil, "alamat server tidak ada"
+        end
+        return ip
+    end
+
+    local function geolocate(ip)
+        local function join(city, country)
+            local parts = {}
+            if type(city) == "string" and city ~= "" then parts[#parts + 1] = city end
+            if type(country) == "string" and country ~= "" then parts[#parts + 1] = country end
+            return (#parts > 0) and table.concat(parts, ", ") or nil
+        end
+        local body = httpGetText("https://ipwho.is/" .. ip)
+        if body then
+            local ok, d = pcall(function() return HttpService:JSONDecode(body) end)
+            if ok and type(d) == "table" and d.success ~= false then
+                local r = join(d.city, d.country)
+                if r then return r end
+            end
+        end
+        body = httpGetText("https://ipapi.co/" .. ip .. "/json/")
+        if body then
+            local ok, d = pcall(function() return HttpService:JSONDecode(body) end)
+            if ok and type(d) == "table" and not d.error then
+                local r = join(d.city, d.country_name or d.country)
+                if r then return r end
+            end
+        end
+        body = httpGetText("http://ip-api.com/json/" .. ip .. "?fields=status,country,city")
+        if body then
+            local ok, d = pcall(function() return HttpService:JSONDecode(body) end)
+            if ok and type(d) == "table" and d.status == "success" then
+                return join(d.city, d.country)
+            end
+        end
+        return nil
+    end
+
+    local function detectRegion(force)
+        if regionBusy then return end
+        if regionCache and not force then
+            setRegion(regionCache, C.Green)
+            return
+        end
+        regionBusy = true
+        regionToken = regionToken + 1
+        local my = regionToken
+        setRegion("Mendeteksi...", C.Muted)
+        task.spawn(function()
+            local ip, err = getServerIP()
+            local result
+            if ip then
+                result = geolocate(ip)
+                if not result then err = "lokasi IP tidak ditemukan" end
+            end
+            if my ~= regionToken then
+                regionBusy = false
+                return
+            end
+            if result then
+                regionCache = result
+                setRegion(result, C.Green)
+            else
+                -- Fallback estimasi berdasarkan ping saat API gamejoin diblokir Roblox
+                local pingMs = nil
+                pcall(function()
+                    pingMs = math.floor(LocalPlayer:GetNetworkPing() * 1000 + 0.5)
+                end)
+                if pingMs and pingMs > 0 then
+                    local est
+                    if pingMs < 55 then
+                        est = "Asia Tenggara / SG (est. " .. pingMs .. " ms)"
+                    elseif pingMs < 110 then
+                        est = "Asia / Tokyo / HK (est. " .. pingMs .. " ms)"
+                    elseif pingMs < 190 then
+                        est = "Eropa / US West (est. " .. pingMs .. " ms)"
+                    else
+                        est = "US / Eropa Jauh (est. " .. pingMs .. " ms)"
+                    end
+                    regionCache = est
+                    setRegion(est, C.Blue)
+                else
+                    setRegion("Tidak terdeteksi (" .. tostring(err) .. ")", C.Orange)
+                end
+            end
+            regionBusy = false
+        end)
+    end
+
+    rowButton(sg, "Deteksi ulang region", function()
+        detectRegion(true)
+    end)
+
+    --// update
+    sectionTitle(page, o(), "Update")
+    local ug = newGroup(page, o())
+
+    local function entryRow(group)
+        local n = (groupCounts[group] or 0) + 1
+        groupCounts[group] = n
+        local row = create("Frame", {
+            LayoutOrder = n, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1, Parent = group,
+        })
+        if n > 1 then
+            create("Frame", {
+                Position = UDim2.new(0, 14, 0, 0), Size = UDim2.new(1, -14, 0, 1),
+                BackgroundColor3 = C.Sep, BackgroundTransparency = 0.6, BorderSizePixel = 0, Parent = row,
+            })
+        end
+        local inner = create("Frame", {
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1, Parent = row,
+        })
+        create("UIPadding", {
+            PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
+            PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), Parent = inner,
+        })
+        create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4), Parent = inner })
+        return inner
+    end
+
+    for _, entry in ipairs(CHANGELOG) do
+        local inner = entryRow(ug)
+        local head = create("Frame", {
+            LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Parent = inner,
+        })
+        label({
+            Size = UDim2.new(0.65, 0, 1, 0), Text = entry.title, TextSize = 14, Font = F.Semi,
+            TextTruncate = Enum.TextTruncate.AtEnd, Parent = head,
+        })
+        label({
+            AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0.35, 0, 1, 0),
+            Text = entry.date or "", TextSize = 11, TextColor3 = C.Muted,
+            TextXAlignment = Enum.TextXAlignment.Right, Parent = head,
+        })
+        for i, line in ipairs(entry.lines) do
+            label({
+                LayoutOrder = i, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+                Text = "•  " .. line, TextSize = 12, TextColor3 = C.Muted, TextWrapped = true,
+                TextYAlignment = Enum.TextYAlignment.Top, Parent = inner,
+            })
+        end
+    end
+
+    sectionFooter(page, o(), "Region dicari dari alamat server lewat Roblox, jadi hasilnya perkiraan dan butuh fungsi request di executor.")
+
+    detectRegion(false)
+    selectTab(TAB)
+end)()
 
 --// =====================================================================
 --// HAMA ADD-ON: UI NATAL  (pengganti "UI HORIZONTAL - DARK NEUMORPHISM")
@@ -14403,14 +16508,15 @@ end
     --// =================================================================
     --// DERETAN TAB HORIZONTAL
     --// =================================================================
+    local SIDE_W = 132
     local TabBar = create("Frame", {
-        Name = "TabBar", Position = UDim2.new(0, 12, 0, BAR_H), Size = UDim2.new(1, -24, 0, TABBAR_H),
+        Name = "TabBar", Position = UDim2.new(0, 12, 0, BAR_H), Size = UDim2.new(0, SIDE_W, 1, -(BAR_H + 14)),
         BackgroundColor3 = C.Bg, BorderSizePixel = 0, ZIndex = 3, Parent = Panel,
     })
     corner(TabBar, 14)
     local TabScroll = create("ScrollingFrame", {
-        Position = UDim2.new(0, 4, 0, 0), Size = UDim2.new(1, -8, 1, 0), BackgroundTransparency = 1,
-        BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X,
+        Position = UDim2.new(0, 2, 0, 4), Size = UDim2.new(1, -4, 1, -8), BackgroundTransparency = 1,
+        BorderSizePixel = 0, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y,
         CanvasSize = UDim2.new(0, 0, 0, 0), ZIndex = 3, Parent = TabBar,
     })
     TabList.Parent, TabList.Position = TabScroll, UDim2.new(0, 0, 0, 0)
@@ -14470,8 +16576,8 @@ end
 
     TabScroll.InputChanged:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseWheel then
-            local maxX = math.max(0, TabScroll.CanvasSize.X.Offset - TabScroll.AbsoluteSize.X)
-            TabScroll.CanvasPosition = Vector2.new(math.clamp(TabScroll.CanvasPosition.X - input.Position.Z * 70, 0, maxX), 0)
+            local maxY = math.max(0, TabScroll.CanvasSize.Y.Offset - TabScroll.AbsoluteSize.Y)
+            TabScroll.CanvasPosition = Vector2.new(0, math.clamp(TabScroll.CanvasPosition.Y - input.Position.Z * 54, 0, maxY))
         end
     end)
 
@@ -14480,18 +16586,18 @@ end
         origSelect(name)
         local tab = tabs[name]
         if tab then
-            local view = TabScroll.AbsoluteSize.X
-            local maxX = math.max(0, TabScroll.CanvasSize.X.Offset - view)
-            local goal = math.clamp(tab.Position.X.Offset + tab.Size.X.Offset / 2 - view / 2, 0, maxX)
-            tween(TabScroll, { CanvasPosition = Vector2.new(goal, 0) }, 0.3)
+            local view = TabScroll.AbsoluteSize.Y
+            local maxY = math.max(0, TabScroll.CanvasSize.Y.Offset - view)
+            local goal = math.clamp(tab.Position.Y.Offset + tab.Size.Y.Offset / 2 - view / 2, 0, maxY)
+            tween(TabScroll, { CanvasPosition = Vector2.new(0, goal) }, 0.3)
         end
     end
 
     --// =================================================================
     --// KOTAK HALAMAN
     --// =================================================================
-    Content.Position = UDim2.new(0, 12, 0, BAR_H + TABBAR_H + GAP)
-    Content.Size = UDim2.new(1, -24, 1, -(BAR_H + TABBAR_H + GAP + 14))
+    Content.Position = UDim2.new(0, 12 + SIDE_W + GAP, 0, BAR_H)
+    Content.Size = UDim2.new(1, -(12 + SIDE_W + GAP + 12), 1, -(BAR_H + 14))
 
     for name, group in pairs(pageGroups) do
         group.BackgroundColor3, group.BackgroundTransparency = C.Bg, 0.1
@@ -14669,6 +16775,71 @@ end
         notify("UI", "Ukuran kembali ke bawaan", C.Blue)
     end)
 
+    -- Keybind untuk buka / tutup UI utama (default K)
+    sectionTitle(tp, 12, "Keybind UI")
+    local kbGroup = newGroup(tp, 13)
+    local uiKeyName = (type(Settings.data.uiKeybind) == "string" and Settings.data.uiKeybind ~= "") and Settings.data.uiKeybind or "K"
+    local uiKeyCode = Enum.KeyCode[uiKeyName] or Enum.KeyCode.K
+    local listeningKey = false
+
+    local kbRow = newRow(kbGroup, 46)
+    label({
+        Position = UDim2.new(0, 14, 0, 0),
+        Size = UDim2.new(0.6, 0, 1, 0),
+        Text = "Buka / Minimize UI",
+        TextSize = 14,
+        Font = F.Medium,
+        Parent = kbRow,
+    })
+    local kbBtn = create("TextButton", {
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, -14, 0.5, 0),
+        Size = UDim2.fromOffset(110, 28),
+        BackgroundColor3 = C.Cell2,
+        AutoButtonColor = false,
+        Text = uiKeyCode.Name,
+        TextColor3 = C.Blue,
+        TextSize = 13,
+        Font = F.Bold,
+        Parent = kbRow,
+    })
+    corner(kbBtn, 8)
+    create("UIStroke", { Color = C.Blue, Transparency = 0.65, Thickness = 1, Parent = kbBtn })
+
+    kbBtn.MouseButton1Click:Connect(function()
+        listeningKey = true
+        kbBtn.Text = "Tekan..."
+        kbBtn.TextColor3 = C.Orange
+    end)
+
+    track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if listeningKey then
+            if input.UserInputType == Enum.UserInputType.Keyboard then
+                if input.KeyCode == Enum.KeyCode.Escape then
+                    listeningKey = false
+                    kbBtn.Text = uiKeyCode.Name
+                    kbBtn.TextColor3 = C.Blue
+                    return
+                end
+                if input.KeyCode ~= Enum.KeyCode.Unknown then
+                    uiKeyCode = input.KeyCode
+                    Settings.set("uiKeybind", uiKeyCode.Name)
+                    listeningKey = false
+                    kbBtn.Text = uiKeyCode.Name
+                    kbBtn.TextColor3 = C.Blue
+                    notify("UI Keybind", "Keybind diubah ke " .. uiKeyCode.Name, C.Green)
+                end
+            end
+            return
+        end
+        if gameProcessed then return end
+        if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == uiKeyCode then
+            if UIControl and UIControl.toggle then
+                UIControl.toggle()
+            end
+        end
+    end))
+
     --// =================================================================
     --// ANIMASI (salju, lampu, tepi) - hanya jalan saat jendela terlihat
     --// =================================================================
@@ -14734,7 +16905,7 @@ end
             if s:IsA("UIStroke") and s ~= edge then s.Transparency = 0.85 end
         end
         StatBox.BackgroundTransparency = 0.15
-        MiniBtn.BackgroundColor3, MiniBtn.TextColor3 = rgb(190, 36, 52), rgb(255, 255, 255)
+        MiniBtn.BackgroundColor3, MiniBtn.TextColor3 = Color3.fromRGB(16, 19, 30), rgb(255, 255, 255)
         local base = titleBase()
         for _, L in ipairs(letters) do
             if not titleBusy then L.l.TextColor3 = base end
@@ -14864,7 +17035,8 @@ end)()
     local TAB_BTN_H, TAB_GAP = 34, 8
 
     local function relayoutTabs()
-        local x = 6
+        local y = 6
+        local BTN_H, V_GAP = 32, 5
         for _, name in ipairs(TAB_ORDER) do
             local tab, lbl = tabs[name], tabLabels[name]
             if tab and lbl then
@@ -14873,28 +17045,25 @@ end)()
                         c:Destroy() -- kotak ikon
                     end
                 end
-                lbl.Position = UDim2.new(0, 0, 0, 0)
-                lbl.Size = UDim2.new(1, 0, 1, 0)
-                lbl.TextXAlignment = Enum.TextXAlignment.Center
+                lbl.Position = UDim2.new(0, 12, 0, 0)
+                lbl.Size = UDim2.new(1, -18, 1, 0)
+                lbl.TextXAlignment = Enum.TextXAlignment.Left
+                lbl.TextTruncate = Enum.TextTruncate.AtEnd
 
-                local ok, size = pcall(function()
-                    return TextService:GetTextSize(lbl.Text, 13, Enum.Font.GothamSemibold, Vector2.new(400, 30))
-                end)
-                local w = math.floor((ok and size.X or #lbl.Text * 7.5) + 32)
-                tab.Position = UDim2.fromOffset(x, 6)
-                tab.Size = UDim2.fromOffset(w, TAB_BTN_H)
+                tab.Position = UDim2.fromOffset(6, y)
+                tab.Size = UDim2.new(1, -12, 0, BTN_H)
 
                 local box = TabList:FindFirstChild("TabBox_" .. name)
                 if box then
                     box.Position, box.Size = tab.Position, tab.Size
                 end
-                x = x + w + TAB_GAP
+                y = y + BTN_H + V_GAP
             end
         end
-        TabList.Size = UDim2.new(0, x, 1, 0)
+        TabList.Size = UDim2.new(1, 0, 0, y + 6)
         local scroll = TabList.Parent
         if scroll and scroll:IsA("ScrollingFrame") then
-            scroll.CanvasSize = UDim2.new(0, x + 4, 0, 0)
+            scroll.CanvasSize = UDim2.new(0, 0, 0, y + 6)
         end
     end
 
@@ -15011,6 +17180,1018 @@ end)()
     -- cek ulang setelah loading screen selesai
     task.delay(CONFIG.LOAD_TIME + 1.5, resyncAll)
 end)()
+
+--// =====================================================================
+--// HAMA ADD-ON: MINIMIZE PILL MODERN + IKAN 3D AIR TERRAIN (TAB VISUAL)
+--// =====================================================================
+;(function()
+    -- 1. Tombol MiniBtn kotak rounded seperti sebelumnya + animasi in/out pada huruf H
+    for _, ch in ipairs(MiniBtn:GetChildren()) do
+        if ch:IsA("Frame") or ch:IsA("TextLabel") or ch:IsA("UIStroke") or ch:IsA("UIGradient") then
+            ch:Destroy()
+        end
+    end
+    MiniBtn.Size = UDim2.fromOffset(52, 52)
+    MiniBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 34)
+    MiniBtn.BackgroundTransparency = 0.06
+    MiniBtn.Text = ""
+    local mc = MiniBtn:FindFirstChildOfClass("UICorner")
+    if mc then mc.CornerRadius = UDim.new(0, 15) end
+
+    local mStroke = rawCreate("UIStroke", {
+        Color = Color3.fromRGB(255, 255, 255),
+        Thickness = 2.6,
+        Transparency = 0,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Parent = MiniBtn,
+    })
+    local mGrad = rawCreate("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.0, Color3.fromRGB(56, 189, 248)),
+            ColorSequenceKeypoint.new(0.35, Color3.fromRGB(99, 102, 241)),
+            ColorSequenceKeypoint.new(0.7, Color3.fromRGB(236, 72, 153)),
+            ColorSequenceKeypoint.new(1.0, Color3.fromRGB(255, 255, 255)),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0.0, 0.85),
+            NumberSequenceKeypoint.new(0.25, 0.05),
+            NumberSequenceKeypoint.new(0.75, 0.0),
+            NumberSequenceKeypoint.new(1.0, 0.85),
+        }),
+        Rotation = 0,
+        Parent = mStroke,
+    })
+
+    local gloss = rawCreate("Frame", {
+        Size = UDim2.new(1, 0, 0.5, 0),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.88,
+        BorderSizePixel = 0,
+        Parent = MiniBtn,
+    })
+    corner(gloss, 15)
+    rawCreate("UIGradient", { Transparency = NumberSequence.new(0, 1), Rotation = 90, Parent = gloss })
+
+    local hLbl = rawCreate("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        Text = "H",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 26,
+        Font = F.Bold,
+        Parent = MiniBtn,
+    })
+    local hScale = rawCreate("UIScale", { Scale = 1, Parent = hLbl })
+
+    local miniClock = 0
+    track(RunService.Heartbeat:Connect(function(dt)
+        if not MiniBtn.Visible then return end
+        miniClock = miniClock + dt
+        mGrad.Rotation = (miniClock * 115) % 360
+        -- Animasi zoom in & out halus pada tulisan H
+        local pulse = math.sin(miniClock * 3.0)
+        hScale.Scale = 1 + pulse * 0.14
+        hLbl.TextTransparency = 0.04 + (1 - pulse) * 0.08
+    end))
+
+    -- 2. Ikan 3D Model khusus Air TERRAIN (bukan water Part)
+    local fishOn = false
+    local fishTargetCount = 10
+    local fishFolder = nil
+    local fishList = {}
+    local fishConn = nil
+    local waterPoints = {}
+    local lastScan = 0
+    local statusLbl = nil
+
+    local FISH_PALETTES = {
+        { body = Color3.fromRGB(255, 118, 42),  fin = Color3.fromRGB(255, 238, 220) }, -- koi / clown
+        { body = Color3.fromRGB(56, 189, 248),  fin = Color3.fromRGB(190, 235, 255) }, -- blue tang
+        { body = Color3.fromRGB(250, 204, 21),  fin = Color3.fromRGB(255, 140, 20)  }, -- gold carp
+        { body = Color3.fromRGB(236, 72, 153),  fin = Color3.fromRGB(253, 186, 220) }, -- pink betta
+        { body = Color3.fromRGB(52, 211, 153),  fin = Color3.fromRGB(190, 255, 225) }, -- jade fish
+    }
+
+    local function isTerrainWater(pos)
+        local ok, mats = pcall(function()
+            local r = Region3.new(pos - Vector3.new(2, 2, 2), pos + Vector3.new(2, 2, 2)):ExpandToGrid(4)
+            return Workspace.Terrain:ReadVoxels(r, 4)
+        end)
+        if not ok or not mats then return false end
+        local sz = mats.Size
+        for x = 1, sz.X do
+            for y = 1, sz.Y do
+                for z = 1, sz.Z do
+                    if mats[x][y][z] == Enum.Material.Water then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    local function scanTerrainWater()
+        local char = LocalPlayer.Character
+        local center = (char and char:FindFirstChild("HumanoidRootPart") and char.HumanoidRootPart.Position)
+            or (Workspace.CurrentCamera and Workspace.CurrentCamera.CFrame.Position)
+        if not center then return end
+
+        local radius = 64
+        local found = {}
+        local ok, mats = pcall(function()
+            local minP = center - Vector3.new(radius, 24, radius)
+            local maxP = center + Vector3.new(radius, 12, radius)
+            local reg = Region3.new(minP, maxP):ExpandToGrid(4)
+            local m = Workspace.Terrain:ReadVoxels(reg, 4)
+            local origin = reg.CFrame.Position - reg.Size / 2
+            local sz = m.Size
+            for x = 1, sz.X, 2 do
+                for y = 1, sz.Y do
+                    for z = 1, sz.Z, 2 do
+                        if m[x][y][z] == Enum.Material.Water then
+                            -- skip voxel paling atas (permukaan) biar ikan tidak lompat keluar air
+                            if y < sz.Y and m[x][y + 1][z] == Enum.Material.Water then
+                                found[#found + 1] = origin + Vector3.new((x - 0.5) * 4, (y - 0.5) * 4, (z - 0.5) * 4)
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+        if ok then
+            waterPoints = found
+        end
+    end
+
+    local function makePart(parent, name, size, color, shape)
+        local p = Instance.new("Part")
+        p.Name = name
+        p.Size = size
+        p.Color = color
+        p.Material = Enum.Material.SmoothPlastic
+        p.Anchored = true
+        p.CanCollide = false
+        p.CanQuery = false
+        p.CanTouch = false
+        p.CastShadow = false
+        if shape then p.Shape = shape end
+        p.Parent = parent
+        return p
+    end
+
+    -- Opsional: kalau sudah upload model Sketchfab ke Roblox sebagai Mesh/Model,
+    -- isi angka Asset ID Roblox di bawah (link Sketchfab tidak bisa di-load langsung di Roblox).
+    local CUSTOM_FISH_ASSET_ID = ""
+
+    local function makeWedge(parent, name, size, color, trans)
+        local w = Instance.new("WedgePart")
+        w.Name = name
+        w.Size = size
+        w.Color = color
+        w.Material = Enum.Material.SmoothPlastic
+        w.Transparency = trans or 0
+        w.Anchored, w.CanCollide, w.CanQuery, w.CanTouch, w.CastShadow = true, false, false, false, false
+        w.Parent = parent
+        return w
+    end
+
+    local function spawnFish(pos)
+        if not fishFolder then return nil end
+        local pal = FISH_PALETTES[math.random(1, #FISH_PALETTES)]
+        local sc = 0.72 + math.random() * 0.62
+
+        local mdl = Instance.new("Model")
+        mdl.Name = "TerrainFish"
+        mdl.Parent = fishFolder
+
+        -- Jika ada CUSTOM_FISH_ASSET_ID Roblox yang diisi user, coba load model itu
+        if CUSTOM_FISH_ASSET_ID ~= "" then
+            local ok, objs = pcall(function()
+                return game:GetObjects("rbxassetid://" .. string.match(CUSTOM_FISH_ASSET_ID, "%d+"))
+            end)
+            if ok and objs and objs[1] then
+                local custom = objs[1]
+                custom.Parent = mdl
+                local primary = custom:IsA("BasePart") and custom or custom:FindFirstChildWhichIsA("BasePart", true)
+                if primary then
+                    for _, d in ipairs(mdl:GetDescendants()) do
+                        if d:IsA("BasePart") then
+                            d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+                        end
+                    end
+                    return {
+                        model = mdl,
+                        custom = custom,
+                        primary = primary,
+                        body = primary,
+                        sc = sc,
+                        pos = pos,
+                        yaw = math.random() * math.pi * 2,
+                        speed = 2.8 + math.random() * 2.2,
+                        phase = math.random() * math.pi * 2,
+                        turnRate = (math.random() * 2 - 1) * 0.45,
+                        bobBase = pos.Y,
+                    }
+                end
+            end
+        end
+
+        -- Model ikan 3D sculpted berlapis: kepala, badan depan, perut, ekor meruncing, sirip ekor bercabang (forked)
+        local body   = makePart(mdl, "Body",   Vector3.new(0.56, 0.88, 1.45) * sc, pal.body, Enum.PartType.Ball)
+        local head   = makePart(mdl, "Head",   Vector3.new(0.46, 0.68, 0.82) * sc, pal.body:Lerp(Color3.fromRGB(255, 255, 255), 0.14), Enum.PartType.Ball)
+        local rear   = makePart(mdl, "Rear",   Vector3.new(0.36, 0.58, 1.05) * sc, pal.body:Lerp(pal.fin, 0.25), Enum.PartType.Ball)
+        local stripe = makePart(mdl, "Stripe", Vector3.new(0.58, 0.16, 1.05) * sc, pal.fin, Enum.PartType.Ball)
+        local ped    = makePart(mdl, "Ped",    Vector3.new(0.20, 0.34, 0.55) * sc, pal.body:Lerp(pal.fin, 0.35), Enum.PartType.Ball)
+
+        -- Sirip ekor bercabang (2 bilah WedgePart transparan elegan)
+        local tailUp   = makeWedge(mdl, "TailUp",   Vector3.new(0.06, 0.68, 0.82) * sc, pal.fin, 0.12)
+        local tailDown = makeWedge(mdl, "TailDown", Vector3.new(0.06, 0.62, 0.78) * sc, pal.fin, 0.12)
+        -- Sirip punggung & sirip perut
+        local dorsal   = makeWedge(mdl, "Dorsal",   Vector3.new(0.06, 0.48, 0.95) * sc, pal.fin, 0.16)
+        local analFin  = makeWedge(mdl, "AnalFin",  Vector3.new(0.06, 0.28, 0.48) * sc, pal.fin, 0.2)
+        -- Sirip samping melengkung
+        local finL     = makeWedge(mdl, "FinL",     Vector3.new(0.06, 0.32, 0.58) * sc, pal.fin, 0.18)
+        local finR     = makeWedge(mdl, "FinR",     Vector3.new(0.06, 0.32, 0.58) * sc, pal.fin, 0.18)
+        -- Mata glossy + kilau putih
+        local eyeL     = makePart(mdl, "EyeL",   Vector3.new(0.13, 0.13, 0.13) * sc, Color3.fromRGB(12, 14, 20), Enum.PartType.Ball)
+        local eyeR     = makePart(mdl, "EyeR",   Vector3.new(0.13, 0.13, 0.13) * sc, Color3.fromRGB(12, 14, 20), Enum.PartType.Ball)
+        local glintL   = makePart(mdl, "GlintL", Vector3.new(0.05, 0.05, 0.05) * sc, Color3.fromRGB(255, 255, 255), Enum.PartType.Ball)
+        local glintR   = makePart(mdl, "GlintR", Vector3.new(0.05, 0.05, 0.05) * sc, Color3.fromRGB(255, 255, 255), Enum.PartType.Ball)
+
+        return {
+            model = mdl,
+            body = body, head = head, rear = rear, stripe = stripe, ped = ped,
+            tailUp = tailUp, tailDown = tailDown, dorsal = dorsal, analFin = analFin,
+            finL = finL, finR = finR, eyeL = eyeL, eyeR = eyeR, glintL = glintL, glintR = glintR,
+            sc = sc,
+            pos = pos,
+            yaw = math.random() * math.pi * 2,
+            speed = 2.8 + math.random() * 2.4,
+            phase = math.random() * math.pi * 2,
+            turnRate = (math.random() * 2 - 1) * 0.45,
+            bobBase = pos.Y,
+        }
+    end
+
+    local function clearFish()
+        for _, f in ipairs(fishList) do
+            if f.model then pcall(function() f.model:Destroy() end) end
+        end
+        fishList = {}
+        if fishFolder then
+            pcall(function() fishFolder:Destroy() end)
+            fishFolder = nil
+        end
+    end
+
+    local function syncFishCount()
+        if not fishOn then return end
+        if not fishFolder or not fishFolder.Parent then
+            fishFolder = Instance.new("Folder")
+            fishFolder.Name = "HamaTerrainFish"
+            fishFolder.Parent = Workspace
+        end
+        while #fishList > fishTargetCount do
+            local f = table.remove(fishList)
+            if f and f.model then pcall(function() f.model:Destroy() end) end
+        end
+        while #fishList < fishTargetCount and #waterPoints > 0 do
+            local wp = waterPoints[math.random(1, #waterPoints)]
+            local f = spawnFish(wp)
+            if f then fishList[#fishList + 1] = f end
+        end
+        if statusLbl then
+            if #waterPoints == 0 then
+                statusLbl.Text = "Menunggu air Terrain..."
+            else
+                statusLbl.Text = #fishList .. " ikan berenang"
+            end
+        end
+    end
+
+    local function setFishEnabled(state)
+        fishOn = state and true or false
+        if fishConn then
+            fishConn:Disconnect()
+            fishConn = nil
+        end
+        if not fishOn then
+            clearFish()
+            if statusLbl then statusLbl.Text = "Nonaktif" end
+            return
+        end
+        lastScan = 0
+        scanTerrainWater()
+        syncFishCount()
+        fishConn = RunService.Heartbeat:Connect(function(dt)
+            dt = math.min(dt, 0.1)
+            local now = os.clock()
+            if now - lastScan > 4 then
+                lastScan = now
+                scanTerrainWater()
+                syncFishCount()
+            end
+            for _, f in ipairs(fishList) do
+                if f.body and f.body.Parent then
+                    f.phase = f.phase + dt * (f.speed * 2.2)
+                    if math.random() < dt * 0.6 then
+                        f.turnRate = (math.random() * 2 - 1) * 0.7
+                    end
+                    local fwd = Vector3.new(-math.sin(f.yaw), 0, -math.cos(f.yaw))
+                    local nextPos = f.pos + fwd * (f.speed * dt)
+                    nextPos = Vector3.new(nextPos.X, f.bobBase + math.sin(f.phase * 0.45) * 0.35, nextPos.Z)
+
+                    if isTerrainWater(nextPos + fwd * 3) then
+                        f.pos = nextPos
+                        f.yaw = f.yaw + f.turnRate * dt
+                    else
+                        -- belok agar tetap di dalam air Terrain
+                        f.yaw = f.yaw + math.pi * 0.75 * dt * 2.5
+                        f.turnRate = -f.turnRate
+                    end
+
+                    local sc = f.sc
+                    local wag = math.sin(f.phase) * 0.28
+                    local cf = CFrame.new(f.pos) * CFrame.Angles(0, f.yaw, math.sin(f.phase * 0.5) * 0.06)
+                    if f.custom then
+                        pcall(function() f.model:PivotTo(cf) end)
+                    else
+                        local tailCF = cf * CFrame.new(0, 0, 0.62 * sc) * CFrame.Angles(0, wag * 0.65, 0)
+                        local pedCF  = tailCF * CFrame.new(0, 0, 0.52 * sc) * CFrame.Angles(0, wag * 0.9, 0)
+                        local finCF  = pedCF * CFrame.new(0, 0, 0.42 * sc) * CFrame.Angles(0, wag * 1.15, 0)
+
+                        f.body.CFrame   = cf
+                        f.head.CFrame   = cf * CFrame.new(0, -0.02 * sc, -0.56 * sc)
+                        f.stripe.CFrame = cf * CFrame.new(0, 0.05 * sc, -0.08 * sc)
+                        f.rear.CFrame   = tailCF
+                        f.ped.CFrame    = pedCF
+                        f.tailUp.CFrame   = finCF * CFrame.new(0, 0.32 * sc, 0.24 * sc) * CFrame.Angles(0.32, math.pi, 0)
+                        f.tailDown.CFrame = finCF * CFrame.new(0, -0.28 * sc, 0.22 * sc) * CFrame.Angles(-0.32, math.pi, math.pi)
+                        f.dorsal.CFrame   = cf * CFrame.new(0, 0.56 * sc, 0.18 * sc) * CFrame.Angles(0, math.pi, 0)
+                        f.analFin.CFrame  = tailCF * CFrame.new(0, -0.34 * sc, 0.12 * sc) * CFrame.Angles(0, math.pi, math.pi)
+                        f.finL.CFrame     = cf * CFrame.new(-0.32 * sc, -0.14 * sc, -0.18 * sc) * CFrame.Angles(0, 0.65 + wag * 0.35, -0.95)
+                        f.finR.CFrame     = cf * CFrame.new(0.32 * sc, -0.14 * sc, -0.18 * sc) * CFrame.Angles(0, -0.65 - wag * 0.35, 0.95)
+                        f.eyeL.CFrame     = cf * CFrame.new(-0.20 * sc, 0.11 * sc, -0.74 * sc)
+                        f.eyeR.CFrame     = cf * CFrame.new(0.20 * sc, 0.11 * sc, -0.74 * sc)
+                        f.glintL.CFrame   = cf * CFrame.new(-0.23 * sc, 0.14 * sc, -0.78 * sc)
+                        f.glintR.CFrame   = cf * CFrame.new(0.23 * sc, 0.14 * sc, -0.78 * sc)
+                    end
+                end
+            end
+        end)
+    end
+
+    pcall(function()
+        local vp = pages and pages.Visual
+        if not vp then return end
+        sectionTitle(vp, 40, "Ikan 3D (Air Terrain)")
+        local fg = newGroup(vp, 41)
+        statusLbl = rowInfo(fg, "Status", "Nonaktif")
+        rowToggle(fg, "Tampilkan Ikan 3D", "Hanya muncul di dalam Water Terrain (bukan Part)", false, function(on)
+            setFishEnabled(on)
+        end)
+        rowSlider(fg, "Jumlah Ikan", 4, 24, fishTargetCount, function(v)
+            fishTargetCount = v
+            if fishOn then syncFishCount() end
+        end)
+    end)
+
+    track(ScreenGui.Destroying:Connect(function()
+        setFishEnabled(false)
+    end))
+end)()
+
+--// =====================================================================
+--// HAMA ADD-ON: NAMETAG DI ATAS KEPALA PENGGUNA SCRIPT
+--// =====================================================================
+--// Catatan teknis (FilteringEnabled / FE):
+--// Client tidak bisa mengirim BillboardGui langsung ke layar pemain lain.
+--// Supaya sesama pengguna script di server yang sama bisa saling lihat nametag:
+--//   1. Isi SYNC_URL di bawah dengan URL Firebase Realtime Database
+--//      (contoh: "https://namaproject-default-rtdb.asia-southeast1.firebasedatabase.app")
+--//      tanpa tanda "/" di akhir.
+--//   2. Jika SYNC_URL kosong, nametag tetap tampil lokal untuk kamu sendiri
+--//      dan username di tabel CREATORS (badge OWNER).
+local NameTag = {}
+do
+    local NT_CONFIG = {
+        ENABLED_DEFAULT = true,
+        SHOW_SELF_DEFAULT = true,
+        MAX_DISTANCE = 120,
+        ALWAYS_ON_TOP = true,
+        OFFSET_Y = 1.9, -- tinggi di atas kepala (studs, konsisten di semua zoom)
+
+        USER_TEXT = "HAMA USER",
+        OWNER_TEXT = "HAMA OWNER",
+
+        -- Opsional: URL Firebase RTDB untuk sinkronisasi antar pengguna di server yang sama.
+        SYNC_URL = "https://hama-universal-default-rtdb.asia-southeast1.firebasedatabase.app",
+        SYNC_INTERVAL = 15, -- detik
+        ACTIVE_TTL = 45,    -- dianggap offline jika heartbeat > 45 detik
+    }
+
+    local ntOpt = (type(Settings.data.nameTag) == "table") and Settings.data.nameTag or {}
+    if ntOpt.enabled == nil then ntOpt.enabled = NT_CONFIG.ENABLED_DEFAULT end
+    if ntOpt.showSelf == nil then ntOpt.showSelf = NT_CONFIG.SHOW_SELF_DEFAULT end
+
+    local creatorSet = {}
+    for _, uname in ipairs(CREATORS) do
+        creatorSet[string.lower(tostring(uname))] = true
+    end
+
+    local activeUsers = {}   -- [userId] = "owner" | "user"
+    local tags = {}          -- [userId] = BillboardGui
+    local charConns = {}     -- [userId] = RBXScriptConnection
+    local syncRunning = true
+    local ntFolder = create("Folder", { Name = "HamaNameTags", Parent = ScreenGui })
+
+    local httpRequest = (typeof(request) == "function" and request)
+        or (typeof(http_request) == "function" and http_request)
+        or (typeof(syn) == "table" and syn.request)
+        or (typeof(fluxus) == "table" and fluxus.request)
+
+    local function isOwner(plr)
+        return plr and creatorSet[string.lower(plr.Name)] == true
+    end
+
+    local function roleOf(plr)
+        if not plr then return nil end
+        if isOwner(plr) then return "owner" end
+        if plr == LocalPlayer then return "user" end
+        if activeUsers[plr.UserId] then return "user" end
+        return nil
+    end
+
+    local function styleBadge(bb, role)
+        local pill = bb:FindFirstChild("Pill")
+        if not pill then return end
+        local stroke = pill:FindFirstChild("Edge")
+        local dot = pill:FindFirstChild("Dot")
+        local txt = pill:FindFirstChild("Label")
+        local dark = (Theme.name == "Dark")
+
+        pill.BackgroundColor3 = dark and Color3.fromRGB(22, 22, 28) or Color3.fromRGB(252, 252, 255)
+        pill.BackgroundTransparency = dark and 0.12 or 0.08
+
+        if role == "owner" then
+            if dot then dot.BackgroundColor3 = C.Orange end
+            if txt then
+                txt.Text = NT_CONFIG.OWNER_TEXT
+                txt.TextColor3 = dark and Color3.fromRGB(255, 220, 140) or Color3.fromRGB(168, 92, 0)
+            end
+            if stroke then
+                stroke.Color = Color3.fromRGB(255, 184, 52)
+            end
+        else
+            if dot then dot.BackgroundColor3 = C.Blue end
+            if txt then
+                txt.Text = NT_CONFIG.USER_TEXT
+                txt.TextColor3 = dark and Color3.fromRGB(240, 244, 255) or Color3.fromRGB(22, 32, 58)
+            end
+            if stroke then
+                stroke.Color = C.Blue
+            end
+        end
+    end
+
+    local function removeTag(userId)
+        local old = tags[userId]
+        if old then
+            pcall(function() old:Destroy() end)
+            tags[userId] = nil
+        end
+    end
+
+    local function buildTag(plr, role)
+        removeTag(plr.UserId)
+        if not ntOpt.enabled then return end
+        if plr == LocalPlayer and not ntOpt.showSelf then return end
+
+        local char = plr.Character
+        if not char then return end
+        local head = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+        if not head then return end
+
+        local bb = Instance.new("BillboardGui")
+        bb.Name = "HamaTag_" .. tostring(plr.UserId)
+        bb.Adornee = head
+        -- Pakai Scale (satuan studs) + StudsOffsetWorldSpace supaya ukuran & jarak
+        -- tetap proporsional dan nggak loncat ke atas saat kamera di-zoom in/out.
+        bb.Size = UDim2.new(3.8, 0, 0.76, 0)
+        bb.SizeOffset = Vector2.new(0, 0.5)
+        bb.StudsOffset = Vector3.zero
+        bb.StudsOffsetWorldSpace = Vector3.new(0, NT_CONFIG.OFFSET_Y, 0)
+        bb.MaxDistance = NT_CONFIG.MAX_DISTANCE
+        bb.AlwaysOnTop = NT_CONFIG.ALWAYS_ON_TOP
+        bb.Active = (plr ~= LocalPlayer)
+        bb.ResetOnSpawn = false
+        bb.Parent = ntFolder
+
+        local pill = Instance.new("Frame")
+        pill.Name = "Pill"
+        pill.AnchorPoint = Vector2.new(0.5, 0.5)
+        pill.Position = UDim2.fromScale(0.5, 0.5)
+        pill.Size = UDim2.fromScale(0.96, 0.88)
+        pill.BorderSizePixel = 0
+        pill.Parent = bb
+
+        local pillCorner = Instance.new("UICorner")
+        pillCorner.CornerRadius = UDim.new(0.5, 0)
+        pillCorner.Parent = pill
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Name = "Edge"
+        stroke.Thickness = 1.4
+        stroke.Transparency = 0.15
+        stroke.Parent = pill
+
+        local dot = Instance.new("Frame")
+        dot.Name = "Dot"
+        dot.AnchorPoint = Vector2.new(0, 0.5)
+        dot.Position = UDim2.fromScale(0.08, 0.5)
+        dot.Size = UDim2.fromScale(0.32, 0.32)
+        dot.SizeConstraint = Enum.SizeConstraint.RelativeYY
+        dot.BorderSizePixel = 0
+        dot.Parent = pill
+
+        local dotCorner = Instance.new("UICorner")
+        dotCorner.CornerRadius = UDim.new(1, 0)
+        dotCorner.Parent = dot
+
+        local lbl = Instance.new("TextLabel")
+        lbl.Name = "Label"
+        lbl.BackgroundTransparency = 1
+        lbl.AnchorPoint = Vector2.new(0, 0.5)
+        lbl.Position = UDim2.fromScale(0.2, 0.5)
+        lbl.Size = UDim2.fromScale(0.73, 0.62)
+        lbl.Font = F.Bold
+        lbl.TextScaled = true
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Parent = pill
+
+        local tc = Instance.new("UITextSizeConstraint")
+        tc.MaxTextSize = 20
+        tc.MinTextSize = 6
+        tc.Parent = lbl
+
+        -- Klik NameTag pemain lain untuk langsung teleport ke posisinya
+        if plr ~= LocalPlayer then
+            local tpBtn = Instance.new("TextButton")
+            tpBtn.Name = "ClickTP"
+            tpBtn.Size = UDim2.fromScale(1, 1)
+            tpBtn.BackgroundTransparency = 1
+            tpBtn.Text = ""
+            tpBtn.ZIndex = 10
+            tpBtn.Active = true
+            tpBtn.AutoButtonColor = false
+            tpBtn.Parent = pill
+
+            tpBtn.MouseButton1Click:Connect(function()
+                local myChar = LocalPlayer.Character
+                local targetChar = plr.Character
+                local myHrp = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                local tHrp = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+                if myHrp and tHrp then
+                    myHrp.CFrame = tHrp.CFrame * CFrame.new(0, 0, -3)
+                    notify("Teleport", "Teleport ke " .. plr.DisplayName, C.Green)
+                else
+                    notify("Teleport", "Karakter " .. plr.DisplayName .. " belum siap", C.Orange)
+                end
+            end)
+        end
+
+        styleBadge(bb, role)
+        tags[plr.UserId] = bb
+    end
+
+    local function refreshPlayer(plr)
+        if not plr or not plr.Parent then return end
+        local role = roleOf(plr)
+        if role and ntOpt.enabled and (plr ~= LocalPlayer or ntOpt.showSelf) then
+            buildTag(plr, role)
+        else
+            removeTag(plr.UserId)
+        end
+    end
+
+    local function refreshAll()
+        for _, plr in ipairs(Players:GetPlayers()) do
+            refreshPlayer(plr)
+        end
+    end
+
+    local function watchPlayer(plr)
+        if charConns[plr.UserId] then
+            charConns[plr.UserId]:Disconnect()
+            charConns[plr.UserId] = nil
+        end
+        charConns[plr.UserId] = plr.CharacterAdded:Connect(function(char)
+            char:WaitForChild("Head", 5)
+            task.wait(0.15)
+            refreshPlayer(plr)
+        end)
+        refreshPlayer(plr)
+    end
+
+    -- API publik jika ingin menandai user secara manual
+    function NameTag.markUser(userId, role)
+        activeUsers[tonumber(userId) or userId] = (role == "owner") and "owner" or "user"
+        local plr = Players:GetPlayerByUserId(tonumber(userId) or 0)
+        if plr then refreshPlayer(plr) end
+    end
+
+    function NameTag.unmarkUser(userId)
+        local uid = tonumber(userId) or userId
+        activeUsers[uid] = nil
+        local plr = Players:GetPlayerByUserId(tonumber(userId) or 0)
+        if plr then refreshPlayer(plr) else removeTag(uid) end
+    end
+
+    function NameTag.setEnabled(state)
+        ntOpt.enabled = state and true or false
+        Settings.set("nameTag", ntOpt)
+        refreshAll()
+    end
+
+    function NameTag.setShowSelf(state)
+        ntOpt.showSelf = state and true or false
+        Settings.set("nameTag", ntOpt)
+        refreshAll()
+    end
+
+    function NameTag.shutdown()
+        syncRunning = false
+        for uid, conn in pairs(charConns) do
+            pcall(function() conn:Disconnect() end)
+            charConns[uid] = nil
+        end
+        for uid in pairs(tags) do
+            removeTag(uid)
+        end
+        if ntFolder and ntFolder.Parent then
+            pcall(function() ntFolder:Destroy() end)
+        end
+        if NT_CONFIG.SYNC_URL ~= "" and httpRequest and game.JobId ~= "" then
+            pcall(function()
+                httpRequest({
+                    Url = string.format("%s/hama_presence/%s/%d.json", NT_CONFIG.SYNC_URL, game.JobId, LocalPlayer.UserId),
+                    Method = "DELETE",
+                })
+            end)
+        end
+    end
+
+    -- Pantau join / leave
+    for _, plr in ipairs(Players:GetPlayers()) do
+        watchPlayer(plr)
+    end
+    track(Players.PlayerAdded:Connect(watchPlayer))
+    track(Players.PlayerRemoving:Connect(function(plr)
+        if charConns[plr.UserId] then
+            charConns[plr.UserId]:Disconnect()
+            charConns[plr.UserId] = nil
+        end
+        removeTag(plr.UserId)
+    end))
+
+    -- Ikuti perubahan tema Light / Dark
+    Theme.hook(function()
+        for uid, bb in pairs(tags) do
+            local plr = Players:GetPlayerByUserId(uid)
+            if plr and bb and bb.Parent then
+                styleBadge(bb, roleOf(plr) or "user")
+            end
+        end
+    end)
+
+    -- Banner Announcement mengambang (tampil di semua pengguna HAMA)
+    local activeBanner = nil
+    local function showAnnouncementBanner(msg, annType, senderName)
+        if activeBanner and activeBanner.Parent then
+            pcall(function() activeBanner:Destroy() end)
+        end
+        local accent = C.Blue
+        local tagText = "ANNOUNCEMENT"
+        if annType == "event" then
+            accent = C.Purple
+            tagText = "EVENT"
+        elseif annType == "penting" then
+            accent = C.Red
+            tagText = "PENTING"
+        end
+
+        local banner = create("Frame", {
+            Name = "HamaAnnounceBanner",
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, -110),
+            Size = UDim2.fromOffset(390, 74),
+            BackgroundColor3 = Color3.fromRGB(16, 18, 28),
+            BackgroundTransparency = 0.08,
+            BorderSizePixel = 0,
+            ZIndex = 950,
+            Parent = ScreenGui,
+        })
+        activeBanner = banner
+        corner(banner, 16)
+        create("UIStroke", { Color = accent, Thickness = 1.6, Transparency = 0.25, Parent = banner })
+
+        local barLeft = create("Frame", {
+            Position = UDim2.new(0, 10, 0, 12),
+            Size = UDim2.new(0, 4, 1, -24),
+            BackgroundColor3 = accent,
+            BorderSizePixel = 0,
+            ZIndex = 951,
+            Parent = banner,
+        })
+        corner(barLeft, 2)
+
+        local pill = create("Frame", {
+            Position = UDim2.new(0, 22, 0, 10),
+            Size = UDim2.fromOffset(96, 18),
+            BackgroundColor3 = accent,
+            BackgroundTransparency = 0.78,
+            BorderSizePixel = 0,
+            ZIndex = 951,
+            Parent = banner,
+        })
+        corner(pill, 9)
+        label({
+            Size = UDim2.new(1, 0, 1, 0),
+            Text = tagText,
+            TextSize = 9,
+            TextColor3 = accent,
+            Font = F.Bold,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            ZIndex = 952,
+            Parent = pill,
+        })
+
+        label({
+            Position = UDim2.new(0, 126, 0, 10),
+            Size = UDim2.new(1, -162, 0, 18),
+            Text = "oleh " .. tostring(senderName or "HAMA OWNER"),
+            TextSize = 10,
+            TextColor3 = Color3.fromRGB(175, 185, 210),
+            Font = F.Medium,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 952,
+            Parent = banner,
+        })
+
+        label({
+            Position = UDim2.new(0, 22, 0, 32),
+            Size = UDim2.new(1, -56, 0, 32),
+            Text = tostring(msg or ""),
+            TextSize = 13,
+            TextColor3 = C.White,
+            Font = F.Semi,
+            TextWrapped = true,
+            TextYAlignment = Enum.TextYAlignment.Top,
+            ZIndex = 952,
+            Parent = banner,
+        })
+
+        local closeBtn = create("TextButton", {
+            AnchorPoint = Vector2.new(1, 0),
+            Position = UDim2.new(1, -10, 0, 8),
+            Size = UDim2.fromOffset(22, 22),
+            BackgroundTransparency = 1,
+            Text = "x",
+            TextColor3 = Color3.fromRGB(190, 200, 220),
+            Font = F.Bold,
+            TextSize = 14,
+            ZIndex = 953,
+            Parent = banner,
+        })
+
+        local timerBg = create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 1),
+            Position = UDim2.new(0.5, 0, 1, -2),
+            Size = UDim2.new(1, -28, 0, 2),
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BackgroundTransparency = 0.88,
+            BorderSizePixel = 0,
+            ZIndex = 951,
+            Parent = banner,
+        })
+        local timerFill = create("Frame", {
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundColor3 = accent,
+            BorderSizePixel = 0,
+            ZIndex = 952,
+            Parent = timerBg,
+        })
+
+        local dismissed = false
+        local function dismiss()
+            if dismissed then return end
+            dismissed = true
+            tween(banner, { Position = UDim2.new(0.5, 0, 0, -110) }, 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+            task.delay(0.32, function()
+                if banner and banner.Parent then banner:Destroy() end
+            end)
+        end
+        closeBtn.MouseButton1Click:Connect(dismiss)
+
+        tween(banner, { Position = UDim2.new(0.5, 0, 0, 18) }, 0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+        tween(timerFill, { Size = UDim2.new(0, 0, 1, 0) }, 9, Enum.EasingStyle.Linear)
+        task.delay(9, dismiss)
+    end
+
+    -- Sinkronisasi sesama pengguna, command tarik, & announcement via Firebase RTDB
+    if NT_CONFIG.SYNC_URL ~= "" and httpRequest and game.JobId ~= "" then
+        local baseUrl = string.gsub(NT_CONFIG.SYNC_URL, "/+$", "")
+        local roomUrl = string.format("%s/hama_presence/%s.json", baseUrl, game.JobId)
+        local myUrl = string.format("%s/hama_presence/%s/%d.json", baseUrl, game.JobId, LocalPlayer.UserId)
+        local cmdUrl = string.format("%s/hama_commands/%s/%d.json", baseUrl, game.JobId, LocalPlayer.UserId)
+        local annUrl = string.format("%s/hama_announce.json", baseUrl)
+        local myRole = isOwner(LocalPlayer) and "owner" or "user"
+        local lastAnnId = nil
+
+        -- Hubungkan fungsi Owner Panel
+        if isOwner(LocalPlayer) then
+            OwnerUI.sendAnnouncement = function(msg, annType)
+                local payload = {
+                    msg = msg,
+                    type = annType or "info",
+                    by = LocalPlayer.Name,
+                    id = os.time(),
+                }
+                local ok = pcall(function()
+                    httpRequest({
+                        Url = annUrl,
+                        Method = "PUT",
+                        Headers = { ["Content-Type"] = "application/json" },
+                        Body = HttpService:JSONEncode(payload),
+                    })
+                end)
+                if ok then
+                    lastAnnId = payload.id
+                    showAnnouncementBanner(payload.msg, payload.type, payload.by)
+                    notify("Announcement", "Berhasil dikirim ke semua pengguna HAMA", C.Green)
+                else
+                    notify("Announcement", "Gagal mengirim (cek Rules Firebase)", C.Red)
+                end
+            end
+
+            OwnerUI.clearAnnouncement = function()
+                pcall(function()
+                    httpRequest({ Url = annUrl, Method = "DELETE" })
+                end)
+                if activeBanner and activeBanner.Parent then
+                    pcall(function() activeBanner:Destroy() end)
+                end
+                notify("Announcement", "Banner dihapus", C.Blue)
+            end
+
+            OwnerUI.pullUser = function(targetPlr)
+                local myChar = LocalPlayer.Character
+                local myHrp = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                if not myHrp then
+                    notify("Owner", "Karakter kamu belum siap", C.Orange)
+                    return
+                end
+                local targetPos = myHrp.Position + myHrp.CFrame.LookVector * 3
+                local targetUrl = string.format("%s/hama_commands/%s/%d.json", baseUrl, game.JobId, targetPlr.UserId)
+                local payload = {
+                    cmd = "pull",
+                    x = math.floor(targetPos.X * 10) / 10,
+                    y = math.floor((targetPos.Y + 0.5) * 10) / 10,
+                    z = math.floor(targetPos.Z * 10) / 10,
+                    by = LocalPlayer.Name,
+                    t = os.time(),
+                }
+                local ok = pcall(function()
+                    httpRequest({
+                        Url = targetUrl,
+                        Method = "PUT",
+                        Headers = { ["Content-Type"] = "application/json" },
+                        Body = HttpService:JSONEncode(payload),
+                    })
+                end)
+                if ok then
+                    notify("Owner", "Menarik " .. targetPlr.DisplayName .. "...", C.Green)
+                else
+                    notify("Owner", "Gagal mengirim perintah tarik", C.Red)
+                end
+            end
+
+            OwnerUI.pullAll = function()
+                local count = 0
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    if plr ~= LocalPlayer and activeUsers[plr.UserId] then
+                        OwnerUI.pullUser(plr)
+                        count = count + 1
+                    end
+                end
+                if count == 0 then
+                    notify("Owner", "Tidak ada pengguna HAMA lain di server ini", C.Orange)
+                end
+            end
+        end
+
+        -- Loop 1: Presence heartbeat + daftar user (setiap 15 detik)
+        task.spawn(function()
+            while syncRunning do
+                pcall(function()
+                    httpRequest({
+                        Url = myUrl,
+                        Method = "PUT",
+                        Headers = { ["Content-Type"] = "application/json" },
+                        Body = HttpService:JSONEncode({ r = myRole, t = os.time() }),
+                    })
+                end)
+
+                local ok, res = pcall(function()
+                    return httpRequest({ Url = roomUrl, Method = "GET" })
+                end)
+                if ok and type(res) == "table" and type(res.Body) == "string" and res.Body ~= "" and res.Body ~= "null" then
+                    local ok2, data = pcall(function() return HttpService:JSONDecode(res.Body) end)
+                    if ok2 and type(data) == "table" then
+                        local now = os.time()
+                        local seen = {}
+                        for uidStr, info in pairs(data) do
+                            local uid = tonumber(uidStr)
+                            if uid and type(info) == "table" and type(info.t) == "number" then
+                                if (now - info.t) <= NT_CONFIG.ACTIVE_TTL then
+                                    seen[uid] = (info.r == "owner") and "owner" or "user"
+                                end
+                            end
+                        end
+                        activeUsers = seen
+                        refreshAll()
+                        if OwnerUI.onUsersUpdate then
+                            pcall(OwnerUI.onUsersUpdate, activeUsers)
+                        end
+                    end
+                end
+
+                task.wait(NT_CONFIG.SYNC_INTERVAL)
+            end
+        end)
+
+        -- Loop 2: Cek announcement & command tarik (setiap 5 detik)
+        task.spawn(function()
+            while syncRunning do
+                -- Cek Announcement global
+                local okA, resA = pcall(function()
+                    return httpRequest({ Url = annUrl, Method = "GET" })
+                end)
+                if okA and type(resA) == "table" and type(resA.Body) == "string" and resA.Body ~= "" and resA.Body ~= "null" then
+                    local okJ, ann = pcall(function() return HttpService:JSONDecode(resA.Body) end)
+                    if okJ and type(ann) == "table" and ann.id and ann.msg and ann.id ~= lastAnnId then
+                        -- Hanya terima announcement dari creator terdaftar
+                        if creatorSet[string.lower(tostring(ann.by or ""))] then
+                            lastAnnId = ann.id
+                            showAnnouncementBanner(ann.msg, ann.type, ann.by)
+                        end
+                    end
+                end
+
+                -- Cek Command Tarik (hanya untuk non-owner)
+                if not isOwner(LocalPlayer) then
+                    local okC, resC = pcall(function()
+                        return httpRequest({ Url = cmdUrl, Method = "GET" })
+                    end)
+                    if okC and type(resC) == "table" and type(resC.Body) == "string" and resC.Body ~= "" and resC.Body ~= "null" then
+                        local okJ, cmd = pcall(function() return HttpService:JSONDecode(resC.Body) end)
+                        if okJ and type(cmd) == "table" and cmd.cmd == "pull" and type(cmd.t) == "number" then
+                            local senderOk = creatorSet[string.lower(tostring(cmd.by or ""))]
+                            if senderOk and (os.time() - cmd.t) <= 25 then
+                                local char = LocalPlayer.Character
+                                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                                if hrp and type(cmd.x) == "number" and type(cmd.y) == "number" and type(cmd.z) == "number" then
+                                    hrp.CFrame = CFrame.new(cmd.x, cmd.y, cmd.z)
+                                    notify("HAMA", "Kamu ditarik oleh Owner (" .. tostring(cmd.by) .. ")", C.Blue)
+                                end
+                            end
+                            pcall(function() httpRequest({ Url = cmdUrl, Method = "DELETE" }) end)
+                        end
+                    end
+                end
+
+                task.wait(5)
+            end
+        end)
+    end
+
+    -- Tambahkan pengaturan di tab Theme
+    pcall(function()
+        local tp = pages and pages.Theme
+        if not tp then return end
+        sectionTitle(tp, 14, "NameTag Pengguna")
+        local ntg = newGroup(tp, 15)
+        rowToggle(ntg, "Tampilkan NameTag", "Badge di atas kepala pengguna HAMA", ntOpt.enabled, function(on)
+            NameTag.setEnabled(on)
+        end)
+        rowToggle(ntg, "Tampilkan di kepala sendiri", "Lihat badge HAMA di karaktermu sendiri", ntOpt.showSelf, function(on)
+            NameTag.setShowSelf(on)
+        end)
+    end)
+end
 
 --// =====================================================================
 --// LOADING SCREEN MUSIC
@@ -15238,13 +18419,13 @@ do
 end
 
 --// =====================================================================
---// LOADING SCREEN (floating glass card, no black background, ~10 seconds + music)
+--// LOADING SCREEN (Aurora Glass v2, modern frosted dark card)
 --// =====================================================================
 Main.Visible = false
-selectTab("Copy")
+selectTab("Home")
 
 do
-    local LW, LH = 340, 232
+    local LW, LH = 380, 248
 
     local Root = create("Frame", {
         Name = "LoadingRoot",
@@ -15265,44 +18446,53 @@ do
         ZIndex = 2,
         Parent = Root,
     })
-    corner(Card, 30)
-    local cardEdge = create("UIStroke", { Color = C.White, Transparency = 0.45, Thickness = 1.4, Parent = Card })
+    corner(Card, 26)
+    local cardEdge = create("UIStroke", { Color = Color3.fromRGB(130, 165, 255), Transparency = 0.45, Thickness = 1.6, Parent = Card })
+    create("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(56, 189, 248)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(99, 102, 241)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(236, 72, 153)),
+        }),
+        Rotation = 35,
+        Parent = cardEdge,
+    })
 
     local Bg = create("Frame", {
         Size = UDim2.new(1, 0, 1, 0),
-        BackgroundColor3 = C.White,
+        BackgroundColor3 = Color3.fromRGB(13, 15, 24),
         BorderSizePixel = 0,
         Parent = Card,
     })
     local bgGradient = create("UIGradient", {
         Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, C.Blue),
-            ColorSequenceKeypoint.new(0.5, C.Indigo),
-            ColorSequenceKeypoint.new(1, C.Purple),
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 20, 38)),
+            ColorSequenceKeypoint.new(0.5, Color3.fromRGB(11, 13, 22)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 15, 38)),
         }),
         Rotation = 55,
         Parent = Bg,
     })
 
-    -- glass circles that float slowly
-    local function bubble(size, from, to, alpha)
+    -- aurora orbs that drift smoothly behind the frosted card
+    local function orb(color, size, from, to, alpha)
         local b = create("Frame", {
             Size = UDim2.fromOffset(size, size),
             Position = from,
-            BackgroundColor3 = C.White,
+            BackgroundColor3 = color,
             BackgroundTransparency = alpha,
             BorderSizePixel = 0,
             Parent = Card,
         })
         corner(b, size / 2)
-        TweenService:Create(b, TweenInfo.new(4 + size / 40, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+        TweenService:Create(b, TweenInfo.new(4.5 + size / 50, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
             Position = to,
         }):Play()
         return b
     end
-    bubble(150, UDim2.new(0, -50, 0, -60), UDim2.new(0, -20, 0, -20), 0.92)
-    bubble(120, UDim2.new(1, -80, 1, -70), UDim2.new(1, -110, 1, -100), 0.93)
-    bubble(60, UDim2.new(1, -90, 0, 20), UDim2.new(1, -70, 0, 50), 0.9)
+    orb(Color3.fromRGB(0, 122, 255), 180, UDim2.new(0, -65, 0, -75), UDim2.new(0, -25, 0, -35), 0.80)
+    orb(Color3.fromRGB(168, 85, 247), 160, UDim2.new(1, -95, 1, -85), UDim2.new(1, -135, 1, -120), 0.82)
+    orb(Color3.fromRGB(56, 189, 248), 90, UDim2.new(1, -85, 0, -10), UDim2.new(1, -60, 0, 28), 0.88)
 
     local gloss = create("Frame", {
         Size = UDim2.new(1, 0, 0.5, 0),
@@ -15348,33 +18538,53 @@ do
         Parent = icon,
     })
 
+    local verPill = create("Frame", {
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, -16, 0, 14),
+        Size = UDim2.fromOffset(46, 20),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.88,
+        BorderSizePixel = 0,
+        Parent = Card,
+    })
+    corner(verPill, 10)
     label({
-        Position = UDim2.new(0, 0, 0, 104),
+        Size = UDim2.new(1, 0, 1, 0),
+        Text = "v" .. VERSION,
+        TextSize = 10,
+        TextColor3 = Color3.fromRGB(165, 205, 255),
+        Font = F.Bold,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        Parent = verPill,
+    })
+
+    label({
+        Position = UDim2.new(0, 0, 0, 106),
         Size = UDim2.new(1, 0, 0, 26),
         Text = "HAMA UNIVERSAL",
-        TextSize = 21,
+        TextSize = 22,
         TextColor3 = C.White,
         Font = F.Bold,
         TextXAlignment = Enum.TextXAlignment.Center,
         Parent = Card,
     })
     local stageLabel = label({
-        Position = UDim2.new(0, 0, 0, 132),
+        Position = UDim2.new(0, 0, 0, 136),
         Size = UDim2.new(1, 0, 0, 16),
-        Text = "Preparing HAMA Universal...",
+        Text = "Menyiapkan HAMA Universal...",
         TextSize = 12,
-        TextColor3 = C.White,
-        TextTransparency = 0.12,
+        TextColor3 = Color3.fromRGB(190, 205, 235),
+        TextTransparency = 0.08,
         TextXAlignment = Enum.TextXAlignment.Center,
         Parent = Card,
     })
 
     local barTrack = create("Frame", {
         AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 162),
-        Size = UDim2.fromOffset(250, 7),
-        BackgroundColor3 = C.White,
-        BackgroundTransparency = 0.76,
+        Position = UDim2.new(0.5, 0, 0, 168),
+        Size = UDim2.fromOffset(286, 8),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.86,
         BorderSizePixel = 0,
         Parent = Card,
     })
@@ -15386,6 +18596,14 @@ do
         Parent = barTrack,
     })
     corner(barFill, 4)
+    create("UIGradient", {
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(56, 189, 248)),
+            ColorSequenceKeypoint.new(0.55, Color3.fromRGB(99, 102, 241)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(192, 132, 252)),
+        }),
+        Parent = barFill,
+    })
     local barGlow = create("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.new(0, 0, 0.5, 0),
@@ -15398,7 +18616,7 @@ do
     corner(barGlow, 7)
 
     local percentLabel = label({
-        Position = UDim2.new(0, 0, 0, 173),
+        Position = UDim2.new(0, 0, 0, 182),
         Size = UDim2.new(1, 0, 0, 14),
         Text = "0%",
         TextSize = 11,
@@ -15411,7 +18629,7 @@ do
     -- "now playing" pill + equalizer
     local pill = create("Frame", {
         AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 196),
+        Position = UDim2.new(0.5, 0, 0, 206),
         Size = UDim2.fromOffset(196, 24),
         BackgroundColor3 = C.White,
         BackgroundTransparency = 0.84,
@@ -15462,11 +18680,11 @@ do
         tween(Card, { GroupTransparency = 0 }, 0.45)
 
         local stages = {
-            { 0.00, "Preparing HAMA Universal..." },
-            { 0.18, "Loading modules..." },
-            { 0.40, "Preparing interface..." },
-            { 0.62, "Syncing features..." },
-            { 0.85, "Almost done..." },
+            { 0.00, "Menyiapkan HAMA Universal..." },
+            { 0.20, "Memuat modul Fly & NoClip..." },
+            { 0.42, "Menyiapkan antarmuka..." },
+            { 0.65, "Menyambungkan NameTag..." },
+            { 0.86, "Hampir selesai..." },
         }
         local lastStage = 1
 
@@ -15560,6 +18778,7 @@ ScreenGui.Destroying:Connect(function()
     pcall(Dex.shutdown)
     pcall(Visual.shutdown)
     pcall(Boost.shutdown)
+    pcall(NameTag.shutdown)
     pcall(function()
         if Music.sound then
             Music.sound:Destroy()
