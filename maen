@@ -59,7 +59,7 @@ local COPY = {
     },
 }
 
-local CREATORS = { "BobaTumble42"} -- Roblox username
+local CREATORS = { "dpnvhr", "fire6uns", "BobaTumble42" } -- Roblox username
 local DISCORD_NAME = "1bian_"
 
 --// =====================================================================
